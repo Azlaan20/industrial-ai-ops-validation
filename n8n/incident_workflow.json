@@ -1,0 +1,1133 @@
+{
+  "id": "p01IncidentFlow1",
+  "name": "Industrial incident intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "industrial-incident",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "9efcf4be-8ff2-53c3-903d-0c3b8a632657",
+      "name": "Report webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01WebhookSecret",
+          "name": "Industrial Ops webhook secret"
+        }
+      },
+      "webhookId": "0b1f1c5e-3f0e-4f0e-9a55-2f6f0d6f5a01"
+    },
+    {
+      "parameters": {},
+      "id": "c4c51ce3-8515-51ff-83df-46503e8ec735",
+      "name": "Run by hand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { body: { asset: 'PUMP-101', summary: 'Bearing vibration on the centrifugal pump is increasing' } } }];"
+      },
+      "id": "b455a3c8-7ada-5fd9-9a51-a90ff25265f1",
+      "name": "Example report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rejects malformed input early. The API validates again and has the final word.\nconst body = $input.first().json.body ?? {};\nconst errors = [];\nconst known = ['asset', 'summary', 'request_id'];\nconst text = (v) => (typeof v === 'string' ? v.trim() : '');\nconst asset = text(body.asset);\nconst summary = text(body.summary);\nif (!/^[A-Za-z0-9._ -]{2,64}$/.test(asset)) errors.push('asset must be an equipment tag of 2 to 64 characters');\nif (summary.length < 12 || summary.length > 600) errors.push('summary must have 12 to 600 characters');\nif (body.request_id !== undefined && !/^[A-Za-z0-9._-]{8,80}$/.test(body.request_id)) errors.push('request_id must have 8 to 80 letters, digits, dots or dashes');\nfor (const name of Object.keys(body)) if (!known.includes(name)) errors.push('unknown field');\n// The key stays the same when the HTTP node retries, so a retry cannot create a second incident.\nconst key = body.request_id ? `n8n-req-${body.request_id}` : `n8n-run-${$execution.id}-${Date.now()}`;\nreturn [{ json: { valid: errors.length === 0, errors, asset, summary, key } }];"
+      },
+      "id": "a5336933-41bf-54c1-bae6-7f41c0aa2f8b",
+      "name": "Validate report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "51ef0cec-91fe-552c-ae5e-f2c08a3788fd",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6279df51-3e7e-5ab9-a8bf-d83996e98447",
+      "name": "Report valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: false, errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "9f4115bc-6807-5ce7-89fa-e3a626bd022c",
+      "name": "Answer 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/v1/incidents",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ asset: $json.asset, summary: $json.summary }) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "12859e80-da9d-50e7-9266-6fd2b6f02e5f",
+      "name": "Submit incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: true, created: $json.created, incident_id: $json.incident.id, review: $json.incident.route, execution_id: String($execution.id) }) }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "4a375de8-55eb-589c-9f96-49e8e1876076",
+      "name": "Answer 202",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cbc11c0a-0bbb-5c02-b611-f0bdec2a74c7",
+                    "leftValue": "={{ $('Submit incident').first().json.incident.route }}",
+                    "rightValue": "routine_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "routine_review"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b52f421c-5c54-5b4f-be58-c4735d4747c4",
+                    "leftValue": "={{ $('Submit incident').first().json.incident.route }}",
+                    "rightValue": "escalated_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "escalated_review"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0dad965c-5594-5220-a618-dba71f1bb470",
+                    "leftValue": "={{ $('Submit incident').first().json.incident.route }}",
+                    "rightValue": "safety_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "safety_review"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "8fee5a40-9849-51ed-86b8-4b7e97b7847d",
+      "name": "Route by review type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { queue: 'Routine queue', needs: 'any reviewer' } }];"
+      },
+      "id": "1367b877-489f-5a8b-939a-519075c2fa6d",
+      "name": "Routine queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { queue: 'Escalated queue', needs: 'a reviewer, with the reasons shown' } }];"
+      },
+      "id": "2b9f4294-9ff8-5edb-a53d-9adeaca72f04",
+      "name": "Escalated queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { queue: 'Safety queue', needs: 'a safety reviewer only' } }];"
+      },
+      "id": "d43e7636-9e42-5921-a552-3b66d52b8ffa",
+      "name": "Safety queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:8000/api/v1/incidents/{{ $('Submit incident').first().json.incident.id }}/trace",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $workflow.name, execution_id: String($execution.id), step: $json.queue, outcome: 'waiting', detail: 'Needs ' + $json.needs }) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "978082b9-3bcb-502f-9ac0-c068ed0937ca",
+      "name": "Trace: waiting for a person",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "cdf96466-d726-5ff3-9dc6-c4e687ef269b",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        -100
+      ],
+      "webhookId": "0b1f1c5e-3f0e-4f0e-9a55-2f6f0d6f5a02"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://127.0.0.1:8000/api/v1/incidents/{{ $('Submit incident').first().json.incident.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "d6ef190b-f629-5135-82ab-8276229acb36",
+      "name": "Read incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n never decides. It only reads the status that a person set in the dashboard.\nconst MAX_POLLS = 600; // 600 polls with 3 seconds between them: about 30 minutes\nconst { status } = $input.first().json;\nlet next = 'finish';\nif (status === 'pending_review') next = $runIndex >= MAX_POLLS ? 'overdue' : 'wait';\nelse if (status === 'approved' || status === 'dispatching') next = $runIndex >= MAX_POLLS ? 'overdue' : 'dispatch';\nreturn [{ json: { next, status, polls: $runIndex + 1 } }];"
+      },
+      "id": "2063c9af-08cd-54aa-aa95-0c632744d3d3",
+      "name": "Choose next step",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dcb2ce4f-4601-5a71-923e-41c589abd6ae",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "58f01168-a52a-5ff9-9375-1d7b73124c5a",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "dispatch",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "dispatch"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "87a97779-b20f-5adc-8680-0988908ab2ad",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "finish",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "finish"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "ae81e9da-1d95-50d6-9c14-fab392a1a4b8",
+      "name": "Next step",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2640,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/v1/worker/tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "3c37c986-cffa-5d30-91af-220a35025444",
+      "name": "Run mock worker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:8000/api/v1/incidents/{{ $('Submit incident').first().json.incident.id }}/trace",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $workflow.name, execution_id: String($execution.id), step: 'finished', outcome: $json.status === 'dead_letter' ? 'error' : 'ok', detail: $json.status }) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "de92cbdd-d42b-542a-b512-78c4babb043d",
+      "name": "Trace: result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2627aa52-23c6-527d-ba1d-497acbcbcfb1",
+                    "leftValue": "={{ $('Choose next step').last().json.status }}",
+                    "rightValue": "mock_dispatched",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mock_dispatched"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0e3c4f30-e302-5673-a44e-317880ebd13d",
+                    "leftValue": "={{ $('Choose next step').last().json.status }}",
+                    "rightValue": "rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rejected"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "2f7384a8-8dda-5d00-8064-a5acc2749e94",
+      "name": "Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3080,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "654795bb-5fd0-5e49-b898-03f77310eb99",
+      "name": "Dispatched in the simulation",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        -120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8e31d6e3-b0b2-53a8-823d-7f71c44cf355",
+      "name": "Rejected by a person",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Mock dispatch ended as {{ $('Choose next step').last().json.status }}. An admin can redrive it in the dashboard."
+      },
+      "id": "b4e59f58-a85f-53ea-973d-0e69da3b66f2",
+      "name": "Dead letter",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:8000/api/v1/incidents/{{ $('Submit incident').first().json.incident.id }}/trace",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $workflow.name, execution_id: String($execution.id), step: 'overdue', outcome: 'error', detail: 'No decision or dispatch in time' }) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "b633af5b-4c91-5479-9eaf-6dae822be09b",
+      "name": "Trace: overdue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "p01ServiceToken1",
+          "name": "Industrial Ops service token"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "errorMessage": "Nobody decided in time. The incident is still open in the dashboard."
+      },
+      "id": "f0df548f-6a0c-59e4-96b9-1012718becc0",
+      "name": "Review overdue",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Passes on the status code, never the raw error, which could contain request details.\nconst error = $input.first().json.error ?? {};\nconst status = Number(error.status ?? error.httpCode ?? 0);\nconst client = status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);\nreturn [{ json: { code: client ? status : 502, message: client ? 'The API refused this report.' : 'The API is not available. The report was not confirmed, send it again with the same request_id.' } }];"
+      },
+      "id": "ed4087f8-cd09-5726-8cf5-2ca48a628085",
+      "name": "Describe submit failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: false, errors: [$json.message] }) }}",
+        "options": {
+          "responseCode": "={{ $json.code }}"
+        }
+      },
+      "id": "b2522cc4-a7b8-5313-bb41-b4b56480d5de",
+      "name": "Answer failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $('Describe submit failure').first().json.message }}"
+      },
+      "id": "959e288b-7b5c-5354-a443-30e126d215c4",
+      "name": "Submit failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The API did not answer after three tries. The incident keeps its state, and the app's own worker still delivers approved jobs."
+      },
+      "id": "5a0026ab-9148-5283-bb31-e0ce458f0439",
+      "name": "API lost",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2420,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Report webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run by hand": {
+      "main": [
+        [
+          {
+            "node": "Example report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example report": {
+      "main": [
+        [
+          {
+            "node": "Validate report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate report": {
+      "main": [
+        [
+          {
+            "node": "Report valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report valid?": {
+      "main": [
+        [
+          {
+            "node": "Submit incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Answer 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit incident": {
+      "main": [
+        [
+          {
+            "node": "Answer 202",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Describe submit failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer 202": {
+      "main": [
+        [
+          {
+            "node": "Route by review type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Routine queue": {
+      "main": [
+        [
+          {
+            "node": "Trace: waiting for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalated queue": {
+      "main": [
+        [
+          {
+            "node": "Trace: waiting for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety queue": {
+      "main": [
+        [
+          {
+            "node": "Trace: waiting for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trace: waiting for a person": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Read incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read incident": {
+      "main": [
+        [
+          {
+            "node": "Choose next step",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose next step": {
+      "main": [
+        [
+          {
+            "node": "Next step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run mock worker": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trace: result": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trace: overdue": {
+      "main": [
+        [
+          {
+            "node": "Review overdue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Describe submit failure": {
+      "main": [
+        [
+          {
+            "node": "Answer failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer failure": {
+      "main": [
+        [
+          {
+            "node": "Submit failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by review type": {
+      "main": [
+        [
+          {
+            "node": "Routine queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalated queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Safety queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next step": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run mock worker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Trace: result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Trace: overdue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Dispatched in the simulation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected by a person",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 3600,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "tags": []
+}

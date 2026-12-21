@@ -51,6 +51,7 @@ extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "B017", "PT011", "PT012", "RUF001"]
+"n8n/*" = ["S"]
 
 [tool.mypy]
 python_version = "3.11"
