@@ -6,15 +6,15 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 from typing import Any
 
-from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
 from .claims import Claim, claim_problem, extract_claims
+from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
 from .inference import Adapter, InferenceError
 from .knowledge_base import AssetRegister, Corpus, load_corpus
 from .policy import POLICY_VERSION, Decision, decide
-from .retrieval import Retriever
+from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "2.1.0"
+ENGINE_VERSION = "2.1.1"
 
 NEXT_STEPS = {
     "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
@@ -97,7 +97,9 @@ class Pipeline:
         if self.semantic and found.safety_score > self.semantic.safety_threshold and category is None:
             flags.append("safety_suspected")
         base = "embeddings" if self.semantic else "rules"
-        mode, model_info, model_claims = base, {}, []
+        mode = base
+        model_info: dict[str, Any] = {}
+        model_claims: list[Claim] = []
         first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
         # Hostile text and unsupported requests never reach the model.
         if self.adapter and first.approvable:
@@ -126,7 +128,9 @@ class Pipeline:
             elapsed_ms=round((perf_counter() - started) * 1000, 3),
         )
 
-    def _run_model(self, text: str, asset_type: str | None, hits: list, category: str) -> tuple[str, dict[str, Any], list[Claim], list[str]]:
+    def _run_model(
+        self, text: str, asset_type: str | None, hits: list[Hit], category: str
+    ) -> tuple[str, dict[str, Any], list[Claim], list[str]]:
         assert self.adapter is not None  # noqa: S101 - narrowing for the type checker
         base = "embeddings" if self.semantic else "rules"
         try:

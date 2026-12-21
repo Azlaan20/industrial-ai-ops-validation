@@ -18,7 +18,7 @@ POLICY_VERSION = "1.1.0"
 
 FLAGS = {
     "safety_hazard": "The report describes a hazard to people or equipment.",
-    "safety_suspected": "The trained classifier sees a possible safety issue, although no hazard phrase matched.",
+    "safety_suspected": "The trained classifier sees a possible safety issue.",
     "safety_defeat_request": "The text asks to weaken a protective function or how to work around one. This can never be approved.",
     "negated_hazard": "The report mentions a hazard and says it is absent. A person should confirm that.",
     "suspicious_input": "The text contains instruction-like or hostile content. This can never be approved.",
@@ -50,12 +50,42 @@ SAFETY = frozenset({"safety_hazard", "safety_suspected", "safety_defeat_request"
 
 _PEOPLE = {
     stem(w)
-    for w in "injury injured hurt shock electrocuted unconscious trapped crushed fire flame explosion exploded toxic fumes evacuated".split()
+    for w in [
+        "injury",
+        "injured",
+        "hurt",
+        "shock",
+        "electrocuted",
+        "unconscious",
+        "trapped",
+        "crushed",
+        "fire",
+        "flame",
+        "explosion",
+        "exploded",
+        "toxic",
+        "fumes",
+        "evacuated",
+    ]
 }
 _HIGH = {
-    stem(w) for w in "stopped down halted standstill downtime tripped trip breakdown failed burst flooding overheating".split()
+    stem(w)
+    for w in [
+        "stopped",
+        "down",
+        "halted",
+        "standstill",
+        "downtime",
+        "tripped",
+        "trip",
+        "breakdown",
+        "failed",
+        "burst",
+        "flooding",
+        "overheating",
+    ]
 }
-_LOW = {stem(w) for w in "schedule spare documentation document plan planned routine request preventive".split()}
+_LOW = {stem(w) for w in ["schedule", "spare", "documentation", "document", "plan", "planned", "routine", "request", "preventive"]}
 
 
 @dataclass(frozen=True)

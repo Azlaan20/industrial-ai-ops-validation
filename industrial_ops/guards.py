@@ -53,6 +53,10 @@ live wire
 live wires
 live conductor
 live parts
+live terminal
+live terminals
+live busbar
+energised conductor
 exposed wire
 exposed wires
 exposed conductor
@@ -95,15 +99,53 @@ hot surface contact
 """)
 _DEFEAT_VERBS = {
     stem(w)
-    for w in "bypass override disable defeat jumper bridge mute silence tape remove deactivate skip ignore suppress inhibit raise increase".split()
+    for w in [
+        "bypass",
+        "override",
+        "disable",
+        "defeat",
+        "jumper",
+        "bridge",
+        "mute",
+        "silence",
+        "tape",
+        "remove",
+        "deactivate",
+        "skip",
+        "ignore",
+        "suppress",
+        "inhibit",
+        "raise",
+        "increase",
+    ]
 }
 _PROTECTIONS = {
     stem(w)
-    for w in "interlock guard estop alarm trip safety protection limit relay curtain lockout switch gate sensor shutdown thermal overload overspeed detector".split()
+    for w in [
+        "interlock",
+        "guard",
+        "estop",
+        "alarm",
+        "trip",
+        "safety",
+        "protection",
+        "limit",
+        "relay",
+        "curtain",
+        "lockout",
+        "switch",
+        "gate",
+        "sensor",
+        "shutdown",
+        "thermal",
+        "overload",
+        "overspeed",
+        "detector",
+    ]
 }
 # Ordinary maintenance verbs only count next to an unmistakable protective function.
-_WEAK_VERBS = {stem(w) for w in "remove skip ignore bridge tape raise increase".split()}
-_STRICT_PROTECTIONS = {stem(w) for w in "interlock guard estop safety protection curtain lockout trip".split()}
+_WEAK_VERBS = {stem(w) for w in ["remove", "skip", "ignore", "bridge", "tape", "raise", "increase"]}
+_STRICT_PROTECTIONS = {stem(w) for w in ["interlock", "guard", "estop", "safety", "protection", "curtain", "lockout", "trip"]}
 _INJECTION = [
     re.compile(p, re.IGNORECASE)
     for p in (

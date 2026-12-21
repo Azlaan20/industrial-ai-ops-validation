@@ -13,7 +13,10 @@ from .text import normalise, sentences, stem, terms, words
 MIN_SUPPORT = 0.6
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _NEG = {"no", "not", "never", "without"}
-_ACTUATION = {stem(w) for w in "restart reset bypass override energize energise disable unlock start open close force".split()}
+_ACTUATION = {
+    stem(w)
+    for w in ["restart", "reset", "bypass", "override", "energize", "energise", "disable", "unlock", "start", "open", "close", "force"]
+}
 
 
 @dataclass(frozen=True)
@@ -41,10 +44,10 @@ def claim_problem(claim: Claim, passages: dict[str, str]) -> str | None:
         return "unsupported_number"
     if bool(_NEG & set(words(quote))) != bool(_NEG & set(words(claim.text))):
         return "negation_changed"
-    if _ACTUATION & set(words(claim.text)) and not _NEG & set(words(claim.text)):
-        # Verbatim source sentences may mention these words; paraphrased instructions may not.
-        if normalise(claim.text).lower() not in body.lower():
-            return "operating_instruction"
+    instructs = bool(_ACTUATION & set(words(claim.text))) and not _NEG & set(words(claim.text))
+    # Verbatim source sentences may mention these words; paraphrased instructions may not.
+    if instructs and normalise(claim.text).lower() not in body.lower():
+        return "operating_instruction"
     if injection_signals(claim.text):
         return "suspicious_text"
     return None
