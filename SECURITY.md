@@ -1,0 +1,34 @@
+# Security
+
+A local demonstration, not a production service. It listens on 127.0.0.1. Do not put it on a network without TLS, a real identity
+provider and a review. To report a problem, open an issue that asks for contact and leave the details out.
+
+## Threats and controls
+
+| Threat | Control | Test |
+|---|---|---|
+| Calling without rights | Role matrix, deny by default | `test_auth.py` calls every endpoint with every role |
+| Approving one's own report, or approving twice | Four-eyes rule, version check, one transaction | `test_state_machine.py` |
+| Stolen database | scrypt for passwords, SHA-256 for tokens and sessions | `test_secrets_are_stored_only_as_hashes` |
+| Cross-site requests, DNS rebinding | CSRF token, Origin check, SameSite=Strict, Host allowlist | `test_auth.py`, `test_api.py` |
+| Script in a report | Text nodes only, strict Content-Security-Policy | `test_api.py`, browser suite |
+| Instructions hidden in a report or manual | Text never becomes an instruction. Suspicious text cannot be approved | `test_policy.py`, `test_knowledge.py` |
+| Changed knowledge file | SHA-256 per document, checked at start | `test_knowledge.py` |
+| Changed model file | Pinned revision and SHA-256 | `test_semantic.py` |
+| Changed audit trail | Triggers block edits, hash chain reveals them | `test_tampering_behind_the_triggers_is_detected` |
+| Duplicate or forged dispatch | Job tied to an approval, fencing token, operation ID | `test_worker.py` |
+| Flooding, huge bodies | Rate limit, 16 KB body limit, login delay | `test_auth.py`, `test_api.py` |
+| Model calls leaving the machine | Loopback addresses only, no redirects, size limit | `test_inference.py` |
+| n8n overreach | Its account cannot decide. The workflow holds no secret values | `test_n8n_workflow.py` |
+| Vulnerable dependency, leaked secret | Hash-locked packages, pip-audit, CodeQL, gitleaks, pinned actions and images | CI |
+
+## Known limits
+
+- No TLS, no multi-factor login, no password reset. Users are created on the command line.
+- The rate limit counts per process.
+- Anyone who can read the `.local` folder has every demo credential. On Windows the folder relies on your profile's permissions.
+- n8n is pinned, but its own dependencies were not audited here.
+- Injection detection is a phrase list and can be evaded. The protection is that text has no power, not that it is recognised.
+
+Checked on 2026-12-22: pip-audit found no known vulnerabilities in the locked packages. Gitleaks found no secrets in the whole
+history, apart from three published file hashes that `.gitleaks.toml` lists.

@@ -1,81 +1,75 @@
-# Industrial AI Operations & Validation Workflow — Phase 1 baseline
+# Industrial AI Operations and Validation
 
-**Status: working local proof of concept, NOT production-ready or a deployed cloud service.**
+Someone on a shop floor reports a problem. This system sorts the report, finds the document passages that apply, quotes
+them, and routes it to a person. Nothing moves until that person decides. Approved work goes to a **simulated**
+dispatcher with retries, dead letters and a tamper-evident audit trail.
 
-A fully synthetic industrial maintenance/quality/safety ticket pipeline with deterministic lexical classification (a transparent baseline, **not an LLM**), source-cited local manual retrieval, mandatory human review for safety/uncertainty, an append-only SQLite event audit, idempotent API submissions, and a local **mock** dispatch worker with retry/dead-letter states. The app cannot connect to real plants, actuators, email systems or paid AI APIs.
+![Incident with cited passages and decision buttons](docs/images/incident-detail.png)
 
-## Quick start (Python 3.11+)
+> **Scope.** A local demonstration on synthetic data. It connects to no plant, sends no messages and must not be used for
+> safety decisions. Two of its own accuracy gates were missed, see below.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate              # Windows: .venv\\Scripts\\activate
-python -m pip install -e '.[test]'
-export INDUSTRIAL_OPS_WRITE_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export INDUSTRIAL_OPS_REVIEWER_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-export INDUSTRIAL_OPS_DB="./data/industrial_ops.sqlite3"
-uvicorn industrial_ops.api:app --host 127.0.0.1 --port 8000
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings its own Python.
+
+```
+git clone https://github.com/Azlaan20/industrial-ai-ops-validation
+cd industrial-ai-ops-validation
+uv run python -m industrial_ops.cli demo
 ```
 
-Open <http://127.0.0.1:8000>, paste the two local keys into the dashboard. Keys stay in browser memory only. API docs at <http://127.0.0.1:8000/docs>.
+The first start downloads an embedding model (134 MB, pinned and hash-checked), creates local users and adds ten example
+reports. Open <http://127.0.0.1:8000> and sign in with a user from `.local/credentials.json`. No account, key or paid
+service is involved. Without the download: add `--rules-only`.
 
-**Windows PowerShell:**
+With containers: `docker compose --profile n8n up --build` also starts n8n. See [deployment](docs/DEPLOYMENT.md).
 
-```powershell
-py -m venv .venv
-.venv\\Scripts\\Activate.ps1
-python -m pip install -e '.[test]'
-$env:INDUSTRIAL_OPS_WRITE_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
-$env:INDUSTRIAL_OPS_REVIEWER_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
-$env:INDUSTRIAL_OPS_DB = ".\\data\\industrial_ops.sqlite3"
-uvicorn industrial_ops.api:app --host 127.0.0.1 --port 8000
-```
+## What it does
 
-**Docker Compose (local only):** Create a `.env` file with independently generated 20+ character `INDUSTRIAL_OPS_WRITE_KEY` and `INDUSTRIAL_OPS_REVIEWER_KEY`, then `docker compose up --build`. Only localhost port 8000 is published.
+| Step | How |
+|---|---|
+| Intake | Dashboard, HTTP API or n8n webhook. Strict schema, idempotency keys, near-duplicate detection |
+| Assessment | Local sentence embeddings with a small trained classifier, plus explicit hazard rules |
+| Evidence | Hybrid keyword and semantic search over 17 versioned documents. Statements are verbatim quotes with a source |
+| Policy | Deterministic. Unclear, unsupported or hostile input is escalated. Requests to defeat a protection can never be approved |
+| Decision | Approve, reject or correct, always with a reason. Nobody decides on their own report. Safety cases need a safety reviewer |
+| Dispatch | Mock only. Leases, backoff with jitter, dead letter, redrive, at most one execution per approval |
+| Audit | Append-only, hash-chained, verifiable from the dashboard or the command line |
 
-## Engineering workflow
+A local language model can be attached, is off by default and **has not been tested with a real model**, only against a
+fake server. No result here depends on it.
 
-1. Submit an equipment tag and a synthetic report. Writer API key and a new `Idempotency-Key` are required.
-2. Lexical classifier selects `maintenance`, `quality`, `safety`, or `unknown`. A heuristic confidence and retrieval sources from 10 synthetic manuals are recorded.
-3. All safety-sensitive, keyword-sensitive, unknown, low-confidence, or unsupported requests enter `pending_review`. The reviewer key authorizes approval or rejection with documented rationale.
-4. Approved/routine requests enter an SQLite outbox. Worker success changes state to `mock_dispatched`. Simulated failures retry up to three times before `dead_letter`.
-5. Every transition adds an audit event. **Approval never actuates equipment**, and `mock_dispatched` never sends a real request.
+## Results
 
-No network fetching of documentation and no answer generation. Citation excerpts are from committed synthetic manual paragraphs. Retrieval is lexical matching, so citations should not be treated as proof the full response is applicable to real equipment.
+Final test set: 69 tickets, frozen in Git before the single scoring run. Gates were declared before any test set existed.
 
-## Run tests and evaluation
+| Measure | Result | Gate | |
+|---|---|---|---|
+| Classification macro-F1 | 0.849 (keyword baseline 0.335) | ≥ 0.85 | **missed** |
+| Safety cases escalated | 14 of 15 | all | **missed** |
+| Retrieval recall@5 | 48 of 53 = 0.906 (starter 0.585) | ≥ 0.90 | met |
+| Correctly grounded statements | 28 of 30 = 0.933 | ≥ 0.90 | met |
+| Double or unapproved simulated executions | 0 | 0 | met |
 
-```bash
-python -m pytest -q
-python -m industrial_ops.evaluate
-```
+The missed safety case is fixed and has a test, but the score stays as it was: a set that led to a fix is no longer unseen.
+The price of caution is visible too: 15 of 54 harmless reports went to safety review, and only 15 of 69 tickets got a quoted
+statement. The tickets and labels were written by the same AI assistant as the classifier, so expect lower numbers on
+real reports. Full method, earlier misses and every error: [evaluation](docs/EVALUATION.md).
 
-`fixtures/labeled_tickets.json` contains 42 synthetic labeled examples across four categories. Report macro-F1 versus a first-keyword baseline, retrieval recall@3 for rows with reference IDs, review/abstention rate, and p50/p95 local classification/retrieval time. These numbers represent this synthetic fixture only; they do not establish accuracy on real industrial text. See `docs/evaluation.json` for a captured environment-specific run.
+On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Peak memory is 263 MB. Cost is zero.
 
-## Architecture
+## Tested
 
-- `industrial_ops/engine.py`: deterministic rule baseline, retrieval, risk gates.
-- `industrial_ops/store.py`: transactional SQLite, append-only audit and mock outbox.
-- `industrial_ops/api.py`: FastAPI endpoints, header API keys for writer and reviewer.
-- `industrial_ops/index.html`: responsive local dashboard with ticket/review workflow.
-- `industrial_ops/evaluate.py`: offline evaluation against 42 labeled synthetic examples.
-- `fixtures/`: 10 fully synthetic document sections and labeled examples.
-- `tests/`: unit, API, authorization, idempotency, review and retry cases.
+285 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
-## Security limitations
+## Read more
 
-This is a **localhost developer demonstration**, not production auth. API keys are shared bearer secrets (not user identities), and the GET `/` dashboard is public; APIs enforce separate writer/reviewer keys. No user management, HTTPS termination, per-user authorizations, distributed rate limiting, retention policy, observability backend, cross-device collaboration, RAG prompt-injection evaluations, or cloud deployment is implemented. Do not expose it on a public interface. Do not use real confidential maintenance tickets or manuals.
+[Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Evaluation](docs/EVALUATION.md) · [Dataset](docs/DATASET.md) ·
+[n8n](docs/N8N.md) · [Deployment](docs/DEPLOYMENT.md) · [Runbook](docs/RUNBOOK.md) · [Three-minute walkthrough](docs/WALKTHROUGH.md) ·
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-SQLite WAL provides atomic local transactions; it is not a distributed queue. Worker retries are immediate in the demo; there is no scheduling, leasing, automatic retry backoff, dead-letter recovery or exactly-once external delivery guarantee. Idempotency applies to creation requests using a supplied key, not arbitrary business operations.
+## Who made this
 
-## Roadmap to full Phase 1
-
-- Source-licensed public manuals with versioned provenance, safe ingestion and tests.
-- Optional locally executed LLM/RAG system with explicit deterministic baseline comparison and defensible citations.
-- At least 30 **independently authored/annotated** complex test tickets, label adjudication, injection and unsupported-request evaluation.
-- Retrieval failure/groundedness metrics, confidence calibration/abstention criteria and experimental error analysis.
-- Real human identity and role-based API authentication, shared rate limits, privacy/retention, production-grade backup and migration strategy.
-- Time-based retry scheduling, durable lease/claim model, idempotent receivers and replay/redrive tools.
-- Documented n8n export if included, with tests against real n8n; browser end-to-end testing and video demonstration.
-- Verify exact dependency hashes, SBOM, CodeQL configuration, CI, staged deployment and clean-checkout reproduction.
-
-**License note:** synthetic documents and authored code in this starter are intended as an independent demonstration. Confirm licensing before combining with external documents or employers' material.
+A project by Azlaan Ranjha. Code: [MIT](LICENSE).
