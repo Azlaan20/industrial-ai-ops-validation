@@ -1,0 +1,76 @@
+{
+  "n8n_version": "2.49.9",
+  "node_calls": "real local n8n, real local HTTP",
+  "scenarios": [
+    {
+      "name": "webhook refuses a caller without the secret",
+      "passed": true,
+      "http": 403
+    },
+    {
+      "name": "malformed report is refused before it reaches the API",
+      "passed": true,
+      "http": 400,
+      "errors": [
+        "summary must have 12 to 600 characters",
+        "unknown field"
+      ]
+    },
+    {
+      "name": "report, human approval, mock dispatch",
+      "passed": true,
+      "execution_id": "3",
+      "n8n_status": "success",
+      "started": "2026-12-21 23:26:26.383",
+      "stopped": "2026-12-21 23:26:38.706",
+      "incident_status": "mock_dispatched",
+      "audit_events": [
+        "incident.created",
+        "workflow.trace",
+        "review.approved",
+        "job.claimed",
+        "job.mock_delivered",
+        "workflow.trace"
+      ]
+    },
+    {
+      "name": "same request_id returns the same incident",
+      "passed": true,
+      "execution_id": "4",
+      "n8n_status": "success"
+    },
+    {
+      "name": "unsafe request goes to the safety queue and is rejected",
+      "passed": true,
+      "execution_id": "5",
+      "n8n_status": "success"
+    },
+    {
+      "name": "one failed delivery is retried",
+      "passed": true,
+      "execution_id": "6",
+      "n8n_status": "success",
+      "attempts": 2
+    },
+    {
+      "name": "reused request_id with other content is refused",
+      "passed": true,
+      "http": 409
+    },
+    {
+      "name": "service outage gives the caller a clear 502 after three tries",
+      "passed": true,
+      "http": 502,
+      "answer": [
+        "The API is not available. The report was not confirmed, send it again with the same request_id."
+      ]
+    },
+    {
+      "name": "manual trigger runs the example report to mock dispatch",
+      "passed": true,
+      "exit_code": 0,
+      "incident_status": "mock_dispatched"
+    }
+  ],
+  "credentials_absent_from_logs_and_record": true
+}
