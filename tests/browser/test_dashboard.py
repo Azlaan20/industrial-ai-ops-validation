@@ -73,7 +73,10 @@ def open_as(service, chromium):
         context = chromium.new_context(viewport=options.pop("viewport", {"width": 1280, "height": 900}), **options)
         contexts.append(context)
         page = context.new_page()
-        page.on("console", lambda m: problems.append(m.text) if m.type == "error" and not re.search(r"status of 4|net::ERR_FAILED", m.text) else None)
+        page.on(
+            "console",
+            lambda m: problems.append(m.text) if m.type == "error" and not re.search(r"status of 4|net::ERR_FAILED", m.text) else None,
+        )
         page.on("pageerror", lambda e: problems.append(str(e)))
         page.goto(url)
         page.get_by_label("User name").fill(user)
