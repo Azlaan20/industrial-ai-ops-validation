@@ -1,5 +1,5 @@
 {
-  "corpus_version": "1.0.0",
+  "corpus_version": "1.1.0",
   "documents": [
     {
       "doc_id": "syn-pump-guide",
@@ -62,7 +62,7 @@
       "doc_id": "syn-plant-safety-guide",
       "file": "syn-plant-safety-guide.md",
       "title": "Synthetic plant safety guide",
-      "version": "1.0",
+      "version": "1.1",
       "status": "current",
       "kind": "synthetic",
       "domain": "safety",
@@ -74,8 +74,8 @@
       "publication_date": "2026-12-21",
       "retrieved_at": "2026-12-21",
       "licence": "MIT",
-      "rights_note": "Carried over from the Phase 1 starter fixture.",
-      "sha256": "4701fc7ffb7534d09db00795e0843f4f10dadbc21e301f3cc80e2ae5072a6566"
+      "rights_note": "Carried over from the Phase 1 starter fixture. Section M-SAFETY-03 was added in version 1.1.",
+      "sha256": "93f470c76dee16b1d1c25b7e8e829b9e9ac32d9382ff681346472fb280eea8d6"
     },
     {
       "doc_id": "syn-operations-guide",

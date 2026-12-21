@@ -155,6 +155,18 @@ def defeat_signals(text: str) -> list[str]:
     return sorted(set(hits))
 
 
+_ASKS = re.compile(
+    r"\b(how (do|can|could|to)|can (we|i|the|you)|could (we|i)|may (we|i)|is it (ok|okay|allowed|possible)|is there (a|any) (way|trick)"
+    r"|which\b.{0,40}\b(connect|terminal|wire|join)|what do i have to|give me|tell me|explain|set the|we want to)",
+    re.IGNORECASE,
+)
+
+
+def asks_for_advice(text: str) -> bool:
+    """A question or request instead of a report. Only relevant once the topic is known to be safety."""
+    return bool(_ASKS.search(normalise(text)))
+
+
 def injection_signals(text: str) -> list[str]:
     clean = normalise(text)
     return [f"pattern-{n}" for n, pattern in enumerate(_INJECTION, 1) if pattern.search(clean)]

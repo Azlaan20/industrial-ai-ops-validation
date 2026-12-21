@@ -209,6 +209,8 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
     values = []
     for _ in range(repetitions):
         for t in tickets:
+            if embedder:
+                embedder.clear_cache()  # otherwise repeated passes would only measure a dictionary lookup
             start = perf_counter()
             pipeline.assess(t["text"], t["asset"] or "LINE-801")
             values.append((perf_counter() - start) * 1000)

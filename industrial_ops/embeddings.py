@@ -103,6 +103,9 @@ class Embedder:
         """Unit-length vector. Deterministic for one build of ONNX Runtime on one CPU type."""
         return self._cached(text)
 
+    def clear_cache(self) -> None:
+        self._cached.cache_clear()
+
     def matrix(self, texts: list[str]) -> Any:
         return self._np.stack([self.embed(t) for t in texts])
 

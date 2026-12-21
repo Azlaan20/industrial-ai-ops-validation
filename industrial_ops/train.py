@@ -2,7 +2,7 @@
 
     python -m industrial_ops.train
 
-Inputs are the development tickets only. Holdout 2 is never read here. Training is full-batch gradient
+Inputs are the development tickets only. Holdout 3 is never read here. Training is full-batch gradient
 descent from zero, so the seed only affects the fold assignment.
 """
 
@@ -19,8 +19,8 @@ from .classifier import CATEGORIES, RULE_FEATURE_SCALE, WEIGHTS_FILE, rule_featu
 from .embeddings import FILES, MODEL_ID, MODEL_REVISION, Embedder
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ("fixtures/labeled_tickets.json", "evaluation/training_extra.txt", "evaluation/holdout_1.json")
-SEED, L2, STEPS, RATE = 20261221, 1e-3, 1500, 4.0
+SOURCES = ("fixtures/labeled_tickets.json", "evaluation/training_extra.txt", "evaluation/holdout_1.json", "evaluation/holdout_2.json")
+SEED, L2, STEPS, RATE = 20261221, 3e-3, 1500, 4.0
 SAFETY_THRESHOLD, MIN_MARGIN = 0.2, 0.05
 
 
@@ -30,7 +30,8 @@ def load_training() -> list[tuple[str, str]]:
         if line and not line.startswith("#"):
             label, text = line.split("|", 1)
             rows.append((label, text))
-    rows += [(t["label"], t["text"]) for t in json.loads((ROOT / SOURCES[2]).read_text(encoding="utf-8"))["tickets"]]
+    for spent in SOURCES[2:]:
+        rows += [(t["label"], t["text"]) for t in json.loads((ROOT / spent).read_text(encoding="utf-8"))["tickets"]]
     return rows
 
 

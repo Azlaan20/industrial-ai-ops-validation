@@ -14,7 +14,7 @@ from .policy import POLICY_VERSION, Decision, decide
 from .retrieval import Retriever
 from .text import normalise
 
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "2.1.0"
 
 NEXT_STEPS = {
     "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
@@ -107,7 +107,8 @@ class Pipeline:
             mode, model_info = f"{base}+llm_skipped", {"skipped": "blocked by policy"}
         final = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
         claims: list[Claim] = []
-        if not final.abstained:
+        # Passages for the tagged equipment do not fit a report about other equipment.
+        if not final.abstained and "asset_text_mismatch" not in final.flags:
             passages = {h.chunk.chunk_id: h.chunk.text for h in hits}
             claims = model_claims or [c for c in extract_claims(text, hits) if claim_problem(c, passages) is None]
         step = NEXT_STEPS["safety"] if final.route == "safety_review" else NEXT_STEPS["abstain" if final.abstained else found.category]

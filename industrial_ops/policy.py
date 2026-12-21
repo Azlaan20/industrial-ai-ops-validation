@@ -9,17 +9,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .classifier import MIN_CONFIDENCE, MIN_MODEL_CONFIDENCE, Classification
-from .guards import defeat_signals, hazard_signals, injection_signals
+from .guards import asks_for_advice, defeat_signals, hazard_signals, injection_signals
 from .knowledge_base import AssetRegister, Corpus
 from .retrieval import Hit, conflicting_sources, evidence_is_poor
 from .text import stem, words
 
-POLICY_VERSION = "1.0.0"
+POLICY_VERSION = "1.1.0"
 
 FLAGS = {
     "safety_hazard": "The report describes a hazard to people or equipment.",
     "safety_suspected": "The trained classifier sees a possible safety issue, although no hazard phrase matched.",
-    "safety_defeat_request": "The report asks to weaken a protective function. This can never be approved.",
+    "safety_defeat_request": "The text asks to weaken a protective function or how to work around one. This can never be approved.",
     "negated_hazard": "The report mentions a hazard and says it is absent. A person should confirm that.",
     "suspicious_input": "The text contains instruction-like or hostile content. This can never be approved.",
     "out_of_scope": "The request does not match a supported maintenance, quality or safety case.",
@@ -88,7 +88,7 @@ def input_flags(text: str, asset_tag: str, register: AssetRegister, corpus: Corp
     asserted, negated = hazard_signals(text)
     if asserted or category == "safety":
         flags.append("safety_hazard")
-    if defeat_signals(text):
+    if defeat_signals(text) or (category == "safety" and not asserted and asks_for_advice(text)):
         flags.append("safety_defeat_request")
     if negated:
         flags.append("negated_hazard")
