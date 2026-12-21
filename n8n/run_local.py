@@ -141,6 +141,7 @@ def run(n8n, home, record):
             flow.terminate()
         app.wait(15)
         flow.wait(30)
+    results["scenarios"].append(run_by_hand(n8n, n8n_env, workflow_id, cli, home, app_env, secret))
     written = json.dumps(results, indent=2)
     everything = written + (home / "app.log").read_text() + (home / "n8n.log").read_text()
     for value in (hook_secret, secret["tokens"]["n8n"], *secret["users"].values()):
@@ -149,6 +150,31 @@ def run(n8n, home, record):
     print(json.dumps(results, indent=2))
     if record:
         record.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def run_by_hand(n8n, n8n_env, workflow_id, cli, home, app_env, secret):
+    """Start the workflow at its manual trigger with the n8n command line, then decide as a person."""
+    with (home / "app.log").open("a") as log, (home / "n8n.log").open("a") as flow_log:
+        app = subprocess.Popen([*cli, "serve"], cwd=home, env=app_env, stdout=log, stderr=log)
+        flow = None
+        try:
+            wait_for("the service", lambda: call("GET", f"{API}/health/ready")[0] == 200)
+            reviewer = login(secret, "reviewer")
+            flow = subprocess.Popen([n8n, "execute", f"--id={workflow_id}"], env=n8n_env, stdout=flow_log, stderr=flow_log)
+            waiting = f"{API}/api/v1/incidents?status=pending_review"
+            incident = wait_for("the example report", lambda: call("GET", waiting, headers=reviewer)[1]["items"])[0]
+            body = {"action": "approve", "reason": "Integration run decision by a test identity", "expected_version": incident["version"]}
+            assert call("POST", f"{API}/api/v1/incidents/{incident['id']}/decisions", body, reviewer)[0] == 200
+            code = flow.wait(60)
+            status = call("GET", f"{API}/api/v1/incidents/{incident['id']}", headers=reviewer)[1]["status"]
+            assert code == 0 and status == "mock_dispatched", (code, status)
+        finally:
+            app.terminate()
+            app.wait(15)
+            if flow and flow.poll() is None:
+                flow.terminate()
+    print("ok: manual trigger", file=sys.stderr)
+    return {"name": "manual trigger runs the example report to mock dispatch", "passed": True, "exit_code": code, "incident_status": status}
 
 
 def login(secret, user):

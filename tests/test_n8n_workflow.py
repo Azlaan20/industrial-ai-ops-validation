@@ -56,7 +56,7 @@ def test_every_request_has_a_timeout_retries_and_an_error_path():
 def test_workflow_knows_exactly_the_statuses_of_the_database(plant):
     with plant.store.db.read() as db:
         schema = db.execute("SELECT sql FROM sqlite_master WHERE name='incidents'").fetchone()[0]
-    stored = set(re.findall(r"'(\w+)'", re.search(r"status[^,]*CHECK\s*\(status IN \(([^)]*)\)", schema)[1]))
+    stored = set(re.findall(r"'(\w+)'", re.search(r"status TEXT NOT NULL CHECK\s*\(status IN\s*\(([^)]*)\)", schema)[1]))
     steps = re.search(r"const steps = \{([^}]*)\}", NODES["Choose next step"]["parameters"]["jsCode"])[1]
     assert set(re.findall(r"(\w+):", steps)) == stored
 
