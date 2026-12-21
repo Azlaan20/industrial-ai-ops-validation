@@ -20,7 +20,7 @@ from .embeddings import FILES, MODEL_ID, MODEL_REVISION, Embedder
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ("fixtures/labeled_tickets.json", "evaluation/training_extra.txt", "evaluation/holdout_1.json", "evaluation/holdout_2.json")
-SEED, L2, STEPS, RATE = 20261221, 3e-3, 1500, 4.0
+SEED, L2, STEPS, RATE = 20261221, 1e-3, 1500, 4.0
 SAFETY_THRESHOLD, MIN_MARGIN = 0.2, 0.05
 
 
