@@ -395,7 +395,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n never decides. It only reads the status that a person set in the dashboard.\nconst MAX_POLLS = 600; // 600 polls with 3 seconds between them: about 30 minutes\nconst { status } = $input.first().json;\nlet next = 'finish';\nif (status === 'pending_review') next = $runIndex >= MAX_POLLS ? 'overdue' : 'wait';\nelse if (status === 'approved' || status === 'dispatching') next = $runIndex >= MAX_POLLS ? 'overdue' : 'dispatch';\nreturn [{ json: { next, status, polls: $runIndex + 1 } }];"
+        "jsCode": "// n8n never decides. It only reads the status that a person set in the dashboard.\nconst MAX_POLLS = 600; // 600 polls with 3 seconds between them: about 30 minutes\nconst { status } = $input.first().json;\nconst steps = { pending_review: 'wait', approved_for_mock_dispatch: 'dispatch', mock_dispatched: 'finish', rejected: 'finish', dead_letter: 'finish' };\nlet next = steps[status];\nif (!next) throw new Error('unknown incident status');\nif (next !== 'finish' && $runIndex >= MAX_POLLS) next = 'overdue';\nreturn [{ json: { next, status, polls: $runIndex + 1 } }];"
       },
       "id": "2063c9af-08cd-54aa-aa95-0c632744d3d3",
       "name": "Choose next step",
