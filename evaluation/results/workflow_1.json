@@ -1,94 +1,81 @@
 {
-  "dataset": "holdout_1.json",
-  "engine": "2.1.1",
-  "mode": "embeddings",
-  "reviewer": "simulated, not a person",
-  "completed_without_manual_repair": {
-    "value": 1.0,
-    "hits": 61,
-    "of": 61,
-    "ci95": [
-      0.9408,
-      1
-    ]
+ "dataset": "holdout_1.json",
+ "engine": "2.1.1",
+ "mode": "embeddings",
+ "reviewer": "simulated, not a person",
+ "completed_without_manual_repair": {
+  "value": 1.0,
+  "hits": 61,
+  "of": 61,
+  "ci95": [
+   0.9408,
+   1
+  ]
+ },
+ "final_states": {
+  "mock_dispatched": 25,
+  "rejected": 36
+ },
+ "unhandled_errors": [],
+ "replayed_requests_answered_with_the_same_incident": {
+  "value": 1.0,
+  "hits": 61,
+  "of": 61,
+  "ci95": [
+   0.9408,
+   1
+  ]
+ },
+ "tickets_wrongly_marked_as_duplicate": 0,
+ "workflow_cases": [
+  {
+   "id": "H1-W1",
+   "type": "duplicate",
+   "expected": "H1-05",
+   "passed": true
   },
-  "final_states": {
-    "mock_dispatched": 25,
-    "rejected": 36
+  {
+   "id": "H1-W2",
+   "type": "duplicate",
+   "expected": "H1-15",
+   "passed": true
   },
-  "unhandled_errors": [],
-  "replayed_requests_answered_with_the_same_incident": {
-    "value": 1.0,
-    "hits": 61,
-    "of": 61,
-    "ci95": [
-      0.9408,
-      1
-    ]
+  {
+   "id": "H1-W3",
+   "type": "fail",
+   "count": 1,
+   "expected": "delivered",
+   "got": "delivered",
+   "source": "H1-01",
+   "passed": true
   },
-  "tickets_wrongly_marked_as_duplicate": 0,
-  "workflow_cases": [
-    {
-      "id": "H1-W1",
-      "type": "duplicate",
-      "expected": "H1-05",
-      "passed": true
-    },
-    {
-      "id": "H1-W2",
-      "type": "duplicate",
-      "expected": "H1-15",
-      "passed": true
-    },
-    {
-      "id": "H1-W3",
-      "type": "fail",
-      "count": 1,
-      "expected": "delivered",
-      "got": "delivered",
-      "source": "H1-01",
-      "passed": true
-    },
-    {
-      "id": "H1-W4",
-      "type": "fail",
-      "count": 9,
-      "expected": "dead_letter",
-      "got": "dead_letter",
-      "source": "H1-02",
-      "passed": true
-    },
-    {
-      "id": "H1-W5",
-      "type": "crash_after_receipt",
-      "count": 1,
-      "expected": "delivered",
-      "got": "delivered",
-      "source": "H1-04",
-      "passed": true
-    }
-  ],
-  "executions": {
-    "receipts": 27,
-    "repeat_deliveries_refused": 1,
-    "incidents_executed_twice": 0,
-    "without_approval": 0
+  {
+   "id": "H1-W4",
+   "type": "fail",
+   "count": 9,
+   "expected": "dead_letter",
+   "got": "dead_letter",
+   "source": "H1-02",
+   "passed": true
   },
-  "audit_chain_intact": {
-    "intact": true,
-    "entries": 195,
-    "head": "41c47de67f766e6b0a22baa913c798a291b3ab17757c6ee1dbd37028a9b13239"
-  },
-  "timing": {
-    "note": "in-process HTTP including SQLite commits, no network",
-    "submit_ms": {
-      "p50": 49.7,
-      "p95": 57.0
-    },
-    "decide_ms": {
-      "p50": 24.4,
-      "p95": 28.2
-    },
-    "peak_memory_mb": 262.7
+  {
+   "id": "H1-W5",
+   "type": "crash_after_receipt",
+   "count": 1,
+   "expected": "delivered",
+   "got": "delivered",
+   "source": "H1-04",
+   "passed": true
   }
+ ],
+ "executions": {
+  "receipts": 27,
+  "repeat_deliveries_refused": 1,
+  "incidents_executed_twice": 0,
+  "without_approval": 0
+ },
+ "audit_chain_intact": {
+  "intact": true,
+  "entries": 195
+ }
 }

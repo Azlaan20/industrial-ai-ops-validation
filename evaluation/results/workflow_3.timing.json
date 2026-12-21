@@ -1,0 +1,14 @@
+{
+ "dataset": "holdout_3.json",
+ "engine": "2.1.1",
+ "note": "in-process HTTP including SQLite commits, no network",
+ "submit_ms": {
+  "p50": 27.9,
+  "p95": 34.4
+ },
+ "decide_ms": {
+  "p50": 15.1,
+  "p95": 19.1
+ },
+ "peak_memory_mb": 262.9
+}
