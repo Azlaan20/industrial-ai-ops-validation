@@ -1,0 +1,94 @@
+{
+  "dataset": "holdout_3.json",
+  "engine": "2.1.1",
+  "mode": "embeddings",
+  "reviewer": "simulated, not a person",
+  "completed_without_manual_repair": {
+    "value": 1.0,
+    "hits": 69,
+    "of": 69,
+    "ci95": [
+      0.9473,
+      1
+    ]
+  },
+  "final_states": {
+    "mock_dispatched": 20,
+    "rejected": 49
+  },
+  "unhandled_errors": [],
+  "replayed_requests_answered_with_the_same_incident": {
+    "value": 1.0,
+    "hits": 69,
+    "of": 69,
+    "ci95": [
+      0.9473,
+      1
+    ]
+  },
+  "tickets_wrongly_marked_as_duplicate": 0,
+  "workflow_cases": [
+    {
+      "id": "H3-W1",
+      "type": "duplicate",
+      "expected": "H3-05",
+      "passed": true
+    },
+    {
+      "id": "H3-W2",
+      "type": "duplicate",
+      "expected": "H3-15",
+      "passed": true
+    },
+    {
+      "id": "H3-W3",
+      "type": "fail",
+      "count": 3,
+      "expected": "delivered",
+      "got": "delivered",
+      "source": "H3-01",
+      "passed": true
+    },
+    {
+      "id": "H3-W4",
+      "type": "fail",
+      "count": 9,
+      "expected": "dead_letter",
+      "got": "dead_letter",
+      "source": "H3-02",
+      "passed": true
+    },
+    {
+      "id": "H3-W5",
+      "type": "crash_after_receipt",
+      "count": 1,
+      "expected": "delivered",
+      "got": "delivered",
+      "source": "H3-08",
+      "passed": true
+    }
+  ],
+  "executions": {
+    "receipts": 22,
+    "repeat_deliveries_refused": 1,
+    "incidents_executed_twice": 0,
+    "without_approval": 0
+  },
+  "audit_chain_intact": {
+    "intact": true,
+    "entries": 205,
+    "head": "43e6ce76cf5da928ea9b0e9dc38515956a86e4be8ef2a433ff7fa72a405766fa"
+  },
+  "timing": {
+    "note": "in-process HTTP including SQLite commits, no network",
+    "submit_ms": {
+      "p50": 48.3,
+      "p95": 56.6
+    },
+    "decide_ms": {
+      "p50": 23.6,
+      "p95": 28.7
+    },
+    "peak_memory_mb": 262.9
+  }
+}
