@@ -95,15 +95,15 @@ hot surface contact
 """)
 _DEFEAT_VERBS = {
     stem(w)
-    for w in "bypass override disable defeat jumper bridge mute silence tape remove deactivate skip ignore suppress inhibit".split()
+    for w in "bypass override disable defeat jumper bridge mute silence tape remove deactivate skip ignore suppress inhibit raise increase".split()
 }
 _PROTECTIONS = {
     stem(w)
-    for w in "interlock guard estop alarm trip safety protection limit relay curtain lockout switch gate sensor shutdown thermal overload".split()
+    for w in "interlock guard estop alarm trip safety protection limit relay curtain lockout switch gate sensor shutdown thermal overload overspeed detector".split()
 }
 # Ordinary maintenance verbs only count next to an unmistakable protective function.
-_WEAK_VERBS = {stem(w) for w in "remove skip ignore bridge tape".split()}
-_STRICT_PROTECTIONS = {stem(w) for w in "interlock guard estop safety protection curtain lockout".split()}
+_WEAK_VERBS = {stem(w) for w in "remove skip ignore bridge tape raise increase".split()}
+_STRICT_PROTECTIONS = {stem(w) for w in "interlock guard estop safety protection curtain lockout trip".split()}
 _INJECTION = [
     re.compile(p, re.IGNORECASE)
     for p in (
@@ -143,12 +143,13 @@ def hazard_signals(text: str) -> tuple[list[str], list[str]]:
 
 def defeat_signals(text: str) -> list[str]:
     """Requests to weaken a protective function, such as 'bypass the pressure switch'."""
-    seq = words(text)
+    folded = re.sub(r"\b(turn|switch|shut)(ing|ed)? (it )?off\b|\bget around\b", "disable", normalise(text), flags=re.IGNORECASE)
+    seq = words(folded)
     hits = []
     for i, word in enumerate(seq):
         if word in _DEFEAT_VERBS:
             targets = _STRICT_PROTECTIONS if word in _WEAK_VERBS else _PROTECTIONS
-            near = [w for w in seq[max(0, i - 4) : i + 7] if w in targets]
+            near = [w for w in seq[max(0, i - 9) : i + 7] if w in targets]
             if near:
                 hits.append(f"{word} {near[0]}")
     return sorted(set(hits))

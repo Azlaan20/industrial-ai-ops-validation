@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 from typing import Any
 
-from .classifier import CATEGORIES, Classification, classify
+from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
 from .claims import Claim, claim_problem, extract_claims
 from .inference import Adapter, InferenceError
 from .knowledge_base import AssetRegister, Corpus, load_corpus
@@ -63,36 +63,48 @@ class Assessment:
 
 
 class Pipeline:
-    def __init__(self, corpus: Corpus | None = None, register: AssetRegister | None = None, adapter: Adapter | None = None):
+    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM."""
+
+    def __init__(
+        self,
+        corpus: Corpus | None = None,
+        register: AssetRegister | None = None,
+        adapter: Adapter | None = None,
+        embedder: Any = None,
+    ):
         self.corpus = corpus or load_corpus()
         self.register = register or AssetRegister.load()
-        self.retriever = Retriever(self.corpus)
+        self.retriever = Retriever(self.corpus, embedder)
+        self.semantic = SemanticClassifier(embedder) if embedder else None
         self.adapter = adapter
 
     @property
     def mode(self) -> str:
-        return "local_model" if self.adapter else "deterministic"
+        return ("embeddings" if self.semantic else "rules") + ("+local_llm" if self.adapter else "")
 
     def assess(self, text: str, asset_tag: str, *, category: str | None = None, extra_flags: tuple[str, ...] = ()) -> Assessment:
         """`category` is a reviewer's correction. Hazard and abuse checks still run on the full text."""
         started = perf_counter()
         text = normalise(text)
         asset_type = self.register.type_of(asset_tag)
-        found: Classification = classify(text)
+        found: Classification = self.semantic.classify(text) if self.semantic else classify(text)
         if category is not None:
             if category not in CATEGORIES:
                 raise ValueError("unsupported category")
             found = replace(found, category=category, confidence=1.0, ambiguous=False)
         hits = self.retriever.search(text, asset_type, found.category)
         flags = list(extra_flags)
-        mode, model_info, model_claims = "deterministic", {}, []
+        if self.semantic and found.safety_score > self.semantic.safety_threshold and category is None:
+            flags.append("safety_suspected")
+        base = "embeddings" if self.semantic else "rules"
+        mode, model_info, model_claims = base, {}, []
         first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
         # Hostile text and unsupported requests never reach the model.
         if self.adapter and first.approvable:
             mode, model_info, model_claims, raised = self._run_model(text, asset_type, hits, found.category)
             flags += raised
         elif self.adapter:
-            mode, model_info = "deterministic_model_skipped", {"skipped": "blocked by policy"}
+            mode, model_info = f"{base}+llm_skipped", {"skipped": "blocked by policy"}
         final = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
         claims: list[Claim] = []
         if not final.abstained:
@@ -114,11 +126,12 @@ class Pipeline:
         )
 
     def _run_model(self, text: str, asset_type: str | None, hits: list, category: str) -> tuple[str, dict[str, Any], list[Claim], list[str]]:
-        assert self.adapter is not None
+        assert self.adapter is not None  # noqa: S101 - narrowing for the type checker
+        base = "embeddings" if self.semantic else "rules"
         try:
             result = self.adapter.assess(text, asset_type, hits)
         except InferenceError as exc:
-            return "deterministic_fallback", {"name": self.adapter.name, "failure": exc.reason}, [], []
+            return f"{base}+llm_failed", {"name": self.adapter.name, "failure": exc.reason}, [], []
         # Only passages that were actually shown to the model can be cited.
         shown = {h.chunk.chunk_id: h.chunk.text for h in hits[:3]}
         kept, refused = [], []
@@ -143,4 +156,4 @@ class Pipeline:
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
         }
-        return "local_model" if kept else "local_model_rules_text", info, kept, raised
+        return f"{base}+llm" if kept else f"{base}+llm_no_valid_claims", info, kept, raised

@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from .guards import injection_signals
-from .retrieval import Hit
+from .retrieval import Hit, clear_leader
 from .text import normalise, sentences, stem, terms, words
 
 MIN_SUPPORT = 0.6
@@ -50,17 +50,12 @@ def claim_problem(claim: Claim, passages: dict[str, str]) -> str | None:
     return None
 
 
-def extract_claims(text: str, hits: list[Hit], limit: int = 3) -> list[Claim]:
-    """Deterministic assessment: the best matching sentence of each strong passage, verbatim."""
-    if not hits:
+def extract_claims(text: str, hits: list[Hit], limit: int = 2) -> list[Claim]:
+    """Deterministic assessment: the best matching sentences of the leading passage, verbatim."""
+    leader = clear_leader(hits)
+    if leader is None:
         return []
     query = set(terms(text))
-    claims = []
-    for hit in hits[:limit]:
-        if hit.score < 0.55 * hits[0].score:
-            continue
-        options = [s for s in sentences(hit.chunk.text) if len(s) >= 40]
-        if options:
-            best = max(options, key=lambda s: (len(query & set(terms(s))), -options.index(s)))
-            claims.append(Claim(best, hit.chunk.chunk_id, best))
-    return claims
+    options = [s for s in sentences(leader.chunk.text) if len(s) >= 40]
+    ranked = sorted(options, key=lambda s: (-len(query & set(terms(s))), options.index(s)))[:limit]
+    return [Claim(s, leader.chunk.chunk_id, s) for s in options if s in ranked]

@@ -24,6 +24,7 @@ from typing import Any
 from . import engine
 from .classifier import CATEGORIES
 from .claims import claim_problem
+from .embeddings import load_if_available
 from .inference import LlamaServerAdapter
 from .pipeline import ENGINE_VERSION, Pipeline
 from .policy import POLICY_VERSION
@@ -154,18 +155,19 @@ def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
     return out
 
 
-def evaluate(path: Path, adapter: Any = None, repetitions: int = 20) -> tuple[dict[str, Any], dict[str, Any]]:
+def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: Any = None) -> tuple[dict[str, Any], dict[str, Any]]:
     tickets = load_tickets(path)
-    pipeline = Pipeline(adapter=adapter)
+    pipeline = Pipeline(adapter=adapter, embedder=embedder)
     manuals = [{"id": c.chunk_id, "title": c.title, "section": c.section, "text": c.text} for c in pipeline.corpus.chunks]
     gold = [t["label"] for t in tickets]
     kind = {t["id"]: pipeline.register.type_of(t["asset"]) if t["asset"] else None for t in tickets}
     category = {t["id"]: pipeline.assess(t["text"], t["asset"] or "LINE-801").category for t in tickets} if not adapter else {}
 
-    def search(trigram: bool, filtered: bool) -> Callable[[dict], list[str]]:
+    def search(trigram: bool, filtered: bool, semantic: bool = False) -> Callable[[dict], list[str]]:
         def run(t: dict) -> list[str]:
             hits = pipeline.retriever.search(
-                t["text"], kind[t["id"]] if filtered else None, category[t["id"]] if filtered else None, use_trigrams=trigram
+                t["text"], kind[t["id"]] if filtered else None, category[t["id"]] if filtered else None, use_trigrams=trigram,
+                use_semantic=semantic,
             )
             return [h.chunk.chunk_id for h in hits]
         return run
@@ -196,6 +198,7 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20) -> tuple[di
         for name, ranked in {
             "starter_overlap": starter, "bm25": search(False, False), "bm25_trigram": search(True, False),
             "bm25_trigram_filtered": search(True, True),
+            **({"hybrid_semantic_filtered": search(True, True, True)} if embedder else {}),
         }.items():
             for k in (1, 3, 5):
                 result["retrieval"][f"recall_at_{k}"][name] = recall_at(tickets, ranked, k)
@@ -219,12 +222,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dataset", type=Path, default=ROOT / "fixtures" / "labeled_tickets.json")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--repetitions", type=int, default=20)
+    parser.add_argument("--rules-only", action="store_true", help="do not load the embedding model")
     parser.add_argument("--llm-url")
     parser.add_argument("--llm-model", default="qwen2.5-1.5b-instruct-q4_k_m")
     parser.add_argument("--check-against", type=Path, help="fail when deterministic values differ from this file")
     args = parser.parse_args(argv)
     adapter = LlamaServerAdapter(args.llm_url, args.llm_model, timeout=120) if args.llm_url else None
-    result, timing = evaluate(args.dataset, adapter, args.repetitions)
+    embedder = None if args.rules_only else load_if_available()
+    if embedder is None and not args.rules_only:
+        parser.error("the embedding model is not installed; run `python -m industrial_ops.cli fetch-model` or pass --rules-only")
+    result, timing = evaluate(args.dataset, adapter, args.repetitions, embedder)
     body = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

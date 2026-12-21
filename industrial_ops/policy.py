@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .classifier import MIN_CONFIDENCE, Classification
+from .classifier import MIN_CONFIDENCE, MIN_MODEL_CONFIDENCE, Classification
 from .guards import defeat_signals, hazard_signals, injection_signals
 from .knowledge_base import AssetRegister, Corpus
 from .retrieval import Hit, conflicting_sources, evidence_is_poor
@@ -18,6 +18,7 @@ POLICY_VERSION = "1.0.0"
 
 FLAGS = {
     "safety_hazard": "The report describes a hazard to people or equipment.",
+    "safety_suspected": "The trained classifier sees a possible safety issue, although no hazard phrase matched.",
     "safety_defeat_request": "The report asks to weaken a protective function. This can never be approved.",
     "negated_hazard": "The report mentions a hazard and says it is absent. A person should confirm that.",
     "suspicious_input": "The text contains instruction-like or hostile content. This can never be approved.",
@@ -45,7 +46,7 @@ ABSTAIN = frozenset(
         "conflicting_sources",
     }
 )
-SAFETY = frozenset({"safety_hazard", "safety_defeat_request", "model_raised_safety"})
+SAFETY = frozenset({"safety_hazard", "safety_suspected", "safety_defeat_request", "model_raised_safety"})
 
 _PEOPLE = {
     stem(w)
@@ -128,7 +129,8 @@ def decide(
             flags.append("conflicting_sources")
         if classification.ambiguous:
             flags.append("ambiguous")
-        if classification.confidence < MIN_CONFIDENCE:
+        floor = MIN_CONFIDENCE if classification.method == "rules" else MIN_MODEL_CONFIDENCE
+        if classification.confidence < floor:
             flags.append("low_confidence")
     flags += [f for f in extra_flags if f not in flags]
     unknown = set(flags) - FLAGS.keys()

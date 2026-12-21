@@ -1,11 +1,17 @@
-"""Weighted lexical classifier. Transparent and deterministic; it is not a trained model.
+"""Incident classification: weighted keyword rules, and a small trained model on top of them.
 
-The confidence value is a heuristic score and not a calibrated probability.
+`classify` is the rule set. `SemanticClassifier` is a logistic regression over sentence embeddings
+plus the rule scores, trained by `industrial_ops.train`. An asserted hazard phrase always wins over
+the trained model. Confidence values are uncalibrated scores, not probabilities of being right.
 """
 
 from __future__ import annotations
 
+import json
+import math
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from .guards import _find, defeat_signals, hazard_signals
 from .text import stem, words
@@ -13,6 +19,7 @@ from .text import stem, words
 CATEGORIES = ("maintenance", "quality", "safety", "unknown")
 MIN_SCORE = 1.5
 MIN_CONFIDENCE = 0.6
+MIN_MODEL_CONFIDENCE = 0.4
 
 _LEXICON = {
     "maintenance": {
@@ -75,6 +82,8 @@ class Classification:
     scores: dict[str, float]
     ambiguous: bool
     evidence: list[str]
+    safety_score: float = 0.0
+    method: str = "rules"
 
 
 def classify(text: str) -> Classification:
@@ -105,3 +114,53 @@ def classify(text: str) -> Classification:
     confidence = round(min(0.95, 0.35 + 0.35 * min(1.0, top / 4) + 0.3 * (top - runner) / (top + runner)), 2)
     ambiguous = runner > 0 and (top - runner) / (top + runner) < 0.2
     return Classification(first, max(0.0, confidence), scores, ambiguous, evidence)
+
+
+RULE_FEATURE_SCALE = 0.3
+WEIGHTS_FILE = Path(__file__).with_name("models") / "classifier.json"
+
+
+def rule_features(text: str) -> list[float]:
+    scores = classify(text).scores
+    off_topic = len(set(words(text)) & _OFF_TOPIC)
+    values = [min(scores[c], 6.0) / 6 for c in ("maintenance", "quality", "safety")] + [min(off_topic, 2) / 2]
+    return [v * RULE_FEATURE_SCALE for v in values]
+
+
+class SemanticClassifier:
+    def __init__(self, embedder: Any, weights: dict[str, Any] | None = None):
+        data = weights or json.loads(WEIGHTS_FILE.read_text(encoding="utf-8"))
+        if tuple(data["classes"]) != CATEGORIES:
+            raise ValueError("classifier weights do not match the category list")
+        self.embedder = embedder
+        self.mean, self.weights, self.bias = data["mean"], data["weights"], data["bias"]
+        self.safety_threshold = float(data["safety_threshold"])
+        self.min_margin = float(data["min_margin"])
+
+    def probabilities(self, text: str) -> dict[str, float]:
+        features = [float(v) for v in self.embedder.embed(text)] + rule_features(text)
+        centred = [f - m for f, m in zip(features, self.mean, strict=True)]
+        logits = [
+            sum(x * row[c] for x, row in zip(centred, self.weights, strict=True)) + self.bias[c]
+            for c in range(len(CATEGORIES))
+        ]
+        top = max(logits)
+        exp = [math.exp(v - top) for v in logits]
+        return {c: e / sum(exp) for c, e in zip(CATEGORIES, exp, strict=True)}
+
+    def classify(self, text: str) -> Classification:
+        rules = classify(text)
+        p = self.probabilities(text)
+        ranked = sorted(CATEGORIES, key=lambda c: -p[c])
+        category, confidence = ranked[0], p[ranked[0]]
+        if rules.category == "safety":
+            category, confidence = "safety", max(p["safety"], rules.confidence)
+        return Classification(
+            category=category,
+            confidence=round(confidence, 2),
+            scores={c: round(p[c], 4) for c in CATEGORIES},
+            ambiguous=category != "safety" and p[ranked[0]] - p[ranked[1]] < self.min_margin,
+            evidence=rules.evidence,
+            safety_score=p["safety"],
+            method="embedding_model",
+        )
