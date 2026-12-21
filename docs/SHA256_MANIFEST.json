@@ -1,0 +1,21 @@
+{
+  ".github/workflows/ci.yml": "ed14aa4331862f5fb4bfd27b5c2c656d1a58a5d9924ec4a33089d3defa32ca76",
+  ".gitignore": "4c8b24335fb1005236313a0b9db7b0221b63f9bf5d8116c69d66de23857e6533",
+  "Dockerfile": "ab8e76eb0d5d41c7142e98b60f4896c951411b09c3b5dcbe6446139e0fd5f848",
+  "README.md": "f947acb74fc59fc62dc1c2053de77f5303af7e101ecce630468cc49001099eeb",
+  "docker-compose.yml": "45f91e485f11b9bbf73497ee4151d5ffffae9bc362cec4d71a3c2d35acf6700e",
+  "docs/PHASE1_BASELINE.md": "df6f9ae4e45c549ef2a89f3bae6c1f5a67272d286b92cdbbef0b3f63230f78dd",
+  "docs/evaluation.json": "4fc9c131588b6fde3dd4d3b50b7e4068260eeb8857455440dcbfbb9c32a6a4a1",
+  "fixtures/labeled_tickets.json": "5788ef6b37a3ebc8cb045917815ec0dc6ea405ad72b01cb5bfeedf3b523c9d74",
+  "fixtures/manuals.json": "93796263fd2bfd019aa42067dc19beff34f0e87dc298edc6bd8176f12b0f8251",
+  "industrial_ops/__init__.py": "ae44c06ae7688ef59f3b9c95c82e8dffcfec287dc69a551efa4e6c2baf363ee9",
+  "industrial_ops/api.py": "8620a611c395bc6b2de245d1c09bbcd04b8bc99a4ffa50a00957e67b2770f340",
+  "industrial_ops/engine.py": "ceb3815413ada23a3518fc73f8b8f0ed5a4984467e650c261fad3d248f974d79",
+  "industrial_ops/evaluate.py": "6bfef1930f7e8ff9126e5fbe96e7b6a4d1097c9d3ff39f636fbfdc4419daee28",
+  "industrial_ops/index.html": "1b9653466f8f4b657da78eb2b02ac4f3ced6a95aa8c4a987b2dd4e3ac5d3c743",
+  "industrial_ops/store.py": "4af59afc17748081bb79a99d62e07f1a9f0fe846fe3351dfe9bbaebd6a2ab2e5",
+  "pyproject.toml": "11c8031955e697a0680747f6587e82acb5a37765ae31c3f52bd3913da514da1b",
+  "tests/conftest.py": "ca24755696661d81fc4dd61463d076384e653d1d156c628f69417dfd1e9fae99",
+  "tests/test_api.py": "41f7cf61ac408a07bc8dfd10a991efdbee3965723b683bbe2090abbc9013881f",
+  "tests/test_engine.py": "954f0711f06b08c59fc539de8498cad05bdb01e6dcb1821a9c77c3f63291c6ec"
+}

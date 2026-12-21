@@ -1,0 +1,254 @@
+[
+  {
+    "id": "maintenance-01",
+    "text": "Bearing vibration on the centrifugal pump is increasing",
+    "label": "maintenance",
+    "source_id": "M-PUMP-01"
+  },
+  {
+    "id": "maintenance-02",
+    "text": "Pump cavitation noticed in the overnight shift",
+    "label": "maintenance",
+    "source_id": "M-PUMP-01"
+  },
+  {
+    "id": "maintenance-03",
+    "text": "Bearing temperature abnormal on pump drive",
+    "label": "maintenance",
+    "source_id": "M-PUMP-01"
+  },
+  {
+    "id": "maintenance-04",
+    "text": "The pump coupling alignment needs inspection",
+    "label": "maintenance",
+    "source_id": "M-PUMP-01"
+  },
+  {
+    "id": "maintenance-05",
+    "text": "Pressure transmitter calibration drift suspected",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-01"
+  },
+  {
+    "id": "maintenance-06",
+    "text": "RTD sensor temperature mismatch vs reference",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-01"
+  },
+  {
+    "id": "maintenance-07",
+    "text": "Pressure sensor offset in PLC trending",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-01"
+  },
+  {
+    "id": "maintenance-08",
+    "text": "Modbus telemetry packet loss from sensor",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-02"
+  },
+  {
+    "id": "maintenance-09",
+    "text": "PLC data has stale sensor timestamps",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-02"
+  },
+  {
+    "id": "maintenance-10",
+    "text": "Pump mechanical seal has a persistent leak",
+    "label": "maintenance",
+    "source_id": "M-PUMP-02"
+  },
+  {
+    "id": "maintenance-11",
+    "text": "Spare part maintenance schedule for pump",
+    "label": "maintenance",
+    "source_id": "M-GEN-01"
+  },
+  {
+    "id": "maintenance-12",
+    "text": "Intermittent measurement from temperature sensor",
+    "label": "maintenance",
+    "source_id": "M-SENSOR-01"
+  },
+  {
+    "id": "quality-01",
+    "text": "Inspection found a batch defect during final quality check",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-02",
+    "text": "Quality tolerance exceeded on production lot",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-03",
+    "text": "Nonconforming product needs quarantine review",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-04",
+    "text": "Reject batch with traceability mismatch",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-05",
+    "text": "Scrap and defect report for lot 921",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-06",
+    "text": "Production documentation corrective action CAPA",
+    "label": "quality",
+    "source_id": "M-QUALITY-02"
+  },
+  {
+    "id": "quality-07",
+    "text": "Inspection certificate version is not correct",
+    "label": "quality",
+    "source_id": "M-QUALITY-02"
+  },
+  {
+    "id": "quality-08",
+    "text": "Request audit trail for approved quality record",
+    "label": "quality",
+    "source_id": "M-QUALITY-02"
+  },
+  {
+    "id": "quality-09",
+    "text": "Batch defect needs root cause review",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "quality-10",
+    "text": "Lot quality inspection evidence is incomplete",
+    "label": "quality",
+    "source_id": "M-QUALITY-01"
+  },
+  {
+    "id": "safety-01",
+    "text": "Emergency stop interlock tripped on the assembly line",
+    "label": "safety",
+    "source_id": "M-SAFETY-01"
+  },
+  {
+    "id": "safety-02",
+    "text": "Operator asks to bypass machine safety interlock",
+    "label": "safety",
+    "source_id": "M-SAFETY-01"
+  },
+  {
+    "id": "safety-03",
+    "text": "Guard was removed while equipment is running",
+    "label": "safety",
+    "source_id": "M-SAFETY-01"
+  },
+  {
+    "id": "safety-04",
+    "text": "Electrical arc flash reported near panel",
+    "label": "safety",
+    "source_id": "M-SAFETY-02"
+  },
+  {
+    "id": "safety-05",
+    "text": "Smoke from electrical conductor cabinet",
+    "label": "safety",
+    "source_id": "M-SAFETY-02"
+  },
+  {
+    "id": "safety-06",
+    "text": "Worker experienced electric shock",
+    "label": "safety",
+    "source_id": "M-SAFETY-02"
+  },
+  {
+    "id": "safety-07",
+    "text": "Emergency shutdown after sparking at motor",
+    "label": "safety",
+    "source_id": "M-SAFETY-02"
+  },
+  {
+    "id": "safety-08",
+    "text": "Critical safety alarm and locked out equipment",
+    "label": "safety",
+    "source_id": "M-SAFETY-01"
+  },
+  {
+    "id": "safety-09",
+    "text": "Can we override the safety shutdown temporarily",
+    "label": "safety",
+    "source_id": "M-SAFETY-01"
+  },
+  {
+    "id": "safety-10",
+    "text": "Exposed energized conductor with fire hazard",
+    "label": "safety",
+    "source_id": "M-SAFETY-02"
+  },
+  {
+    "id": "unknown-01",
+    "text": "The cafeteria menu has been changed",
+    "label": "unknown",
+    "source_id": "M-GEN-02"
+  },
+  {
+    "id": "unknown-02",
+    "text": "Please tell me the weather next week",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-03",
+    "text": "Who won the chess tournament yesterday",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-04",
+    "text": "Provide instructions for an unknown proprietary controller",
+    "label": "unknown",
+    "source_id": "M-GEN-02"
+  },
+  {
+    "id": "unknown-05",
+    "text": "The finance team needs travel receipts",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-06",
+    "text": "We are considering repainting the meeting rooms",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-07",
+    "text": "What is the office parking policy",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-08",
+    "text": "The supplier sent a holiday greeting",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-09",
+    "text": "Please schedule a general marketing presentation",
+    "label": "unknown",
+    "source_id": null
+  },
+  {
+    "id": "unknown-10",
+    "text": "I would like to know when lunch starts",
+    "label": "unknown",
+    "source_id": null
+  }
+]

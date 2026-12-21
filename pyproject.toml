@@ -1,0 +1,16 @@
+[project]
+name = "industrial-ai-ops-validation"
+version = "0.1.0"
+description = "Local-first synthetic industrial ticket triage, grounded retrieval, human approval and audit"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.7,<3"]
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "httpx>=0.27,<1"]
+[tool.pytest.ini_options]
+testpaths=["tests"]
+pythonpath=["."]
+[build-system]
+requires=["setuptools>=70"]
+build-backend="setuptools.build_meta"
+[tool.setuptools.packages.find]
+include=["industrial_ops*"]

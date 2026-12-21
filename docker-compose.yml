@@ -1,0 +1,20 @@
+services:
+  industrial-ops:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      INDUSTRIAL_OPS_DB: /app/data/industrial_ops.sqlite3
+      INDUSTRIAL_OPS_WRITE_KEY: ${INDUSTRIAL_OPS_WRITE_KEY:?Set a 20+ character write key}
+      INDUSTRIAL_OPS_REVIEWER_KEY: ${INDUSTRIAL_OPS_REVIEWER_KEY:?Set a 20+ character separate reviewer key}
+    volumes:
+      - industrial_ops_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  industrial_ops_data:

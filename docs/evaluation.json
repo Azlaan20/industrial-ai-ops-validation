@@ -1,0 +1,31 @@
+{
+  "fixture_count": 42,
+  "label_counts": {
+    "maintenance": 12,
+    "quality": 10,
+    "safety": 10,
+    "unknown": 10
+  },
+  "macro_f1": 0.9267,
+  "baseline_macro_f1": 0.9232,
+  "retrieval_recall_at_3": 0.9706,
+  "abstention_precision_safety_or_unknown": 0.9524,
+  "review_rate": 0.5,
+  "latency_ms_p50_local": 0.097,
+  "latency_ms_p95_local": 0.168,
+  "api_llm_cost_usd": 0,
+  "limitations": [
+    "Fully synthetic labeled fixtures",
+    "Heuristic confidence is not calibrated",
+    "Local single-process latency is not server throughput",
+    "Retrieval is lexical rather than semantic",
+    "Abstention precision defines positives as safety or unknown; low-confidence ordinary tickets also trigger review"
+  ],
+  "environment": {
+    "python": "3.13.5",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "fastapi": "0.128.2",
+    "pydantic": "2.13.5",
+    "httpx": "0.28.1"
+  }
+}
