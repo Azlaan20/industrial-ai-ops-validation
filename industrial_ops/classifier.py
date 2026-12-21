@@ -44,31 +44,68 @@ _LEXICON = {
 }
 _PHRASES = {
     "maintenance": {
-        2.0: ["remote io", "duplicate ip address", "no communication", "does not reach", "service interval",
-              "maintenance plan", "will not start", "does not start", "running hot"],
+        2.0: [
+            "remote io",
+            "duplicate ip address",
+            "no communication",
+            "does not reach",
+            "service interval",
+            "maintenance plan",
+            "will not start",
+            "does not start",
+            "running hot",
+        ],
     },
     "quality": {
-        2.0: ["out of tolerance", "out of spec", "wrong label", "inspection record", "audit trail", "root cause",
-              "material certificate", "test certificate", "surface finish"],
+        2.0: [
+            "out of tolerance",
+            "out of spec",
+            "wrong label",
+            "inspection record",
+            "audit trail",
+            "root cause",
+            "material certificate",
+            "test certificate",
+            "surface finish",
+        ],
     },
 }
 # Administrative wording that points away from plant equipment.
 _OFF_TOPIC = {
     stem(w)
-    for w in "cafeteria canteen lunch menu weather holiday vacation parking travel receipt invoice salary payroll "
-    "marketing chess football tournament meeting presentation birthday recipe hotel flight password laptop".split()
+    for w in [
+        "cafeteria",
+        "canteen",
+        "lunch",
+        "menu",
+        "weather",
+        "holiday",
+        "vacation",
+        "parking",
+        "travel",
+        "receipt",
+        "invoice",
+        "salary",
+        "payroll",
+        "marketing",
+        "chess",
+        "football",
+        "tournament",
+        "meeting",
+        "presentation",
+        "birthday",
+        "recipe",
+        "hotel",
+        "flight",
+        "password",
+        "laptop",
+    ]
 }
 
 
 def _compile() -> tuple[dict[str, dict[str, float]], dict[str, list[tuple[tuple[str, ...], float]]]]:
-    single = {
-        c: {stem(w): weight for weight, block in groups.items() for w in block.split()}
-        for c, groups in _LEXICON.items()
-    }
-    multi = {
-        c: [(tuple(words(p)), weight) for weight, group in groups.items() for p in group]
-        for c, groups in _PHRASES.items()
-    }
+    single = {c: {stem(w): weight for weight, block in groups.items() for w in block.split()} for c, groups in _LEXICON.items()}
+    multi = {c: [(tuple(words(p)), weight) for weight, group in groups.items() for p in group] for c, groups in _PHRASES.items()}
     return single, multi
 
 
@@ -140,10 +177,7 @@ class SemanticClassifier:
     def probabilities(self, text: str) -> dict[str, float]:
         features = [float(v) for v in self.embedder.embed(text)] + rule_features(text)
         centred = [f - m for f, m in zip(features, self.mean, strict=True)]
-        logits = [
-            sum(x * row[c] for x, row in zip(centred, self.weights, strict=True)) + self.bias[c]
-            for c in range(len(CATEGORIES))
-        ]
+        logits = [sum(x * row[c] for x, row in zip(centred, self.weights, strict=True)) + self.bias[c] for c in range(len(CATEGORIES))]
         top = max(logits)
         exp = [math.exp(v - top) for v in logits]
         return {c: e / sum(exp) for c, e in zip(CATEGORIES, exp, strict=True)}

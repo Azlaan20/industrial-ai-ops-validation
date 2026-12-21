@@ -100,13 +100,9 @@ class Retriever:
     def __init__(self, corpus: Corpus, embedder: Any = None):
         self.corpus = corpus
         self.embedder = embedder
-        self._vectors = (
-            {c.chunk_id: embedder.embed(f"{c.section}. {c.text}") for c in corpus.chunks} if embedder else {}
-        )
+        self._vectors = {c.chunk_id: embedder.embed(f"{c.section}. {c.text}") for c in corpus.chunks} if embedder else {}
         self._syn = _synonyms()
-        self._tf = {
-            c.chunk_id: Counter(terms(c.text) + TITLE_WEIGHT * terms(f"{c.title} {c.section}")) for c in corpus.chunks
-        }
+        self._tf = {c.chunk_id: Counter(terms(c.text) + TITLE_WEIGHT * terms(f"{c.title} {c.section}")) for c in corpus.chunks}
         self._grams = {c.chunk_id: trigrams(f"{c.section} {c.text}") for c in corpus.chunks}
         self._len = {k: sum(v.values()) for k, v in self._tf.items()}
         self._avg = sum(self._len.values()) / max(1, len(self._len))
@@ -154,9 +150,7 @@ class Retriever:
                 continue
             found = {t for t in query if t in tf}
             covered = sum(
-                self._idf.get(t, self._idf_unseen)
-                for t in original
-                if t in found or any(s in found for s in self._syn.get(t, ()))
+                self._idf.get(t, self._idf_unseen) for t in original if t in found or any(s in found for s in self._syn.get(t, ()))
             )
             dice = 2 * len(grams & self._grams[chunk.chunk_id]) / (len(grams) + len(self._grams[chunk.chunk_id]))
             similarity = None if vector is None else float(vector @ self._vectors[chunk.chunk_id])
@@ -211,6 +205,4 @@ def clear_leader(hits: list[Hit]) -> Hit | None:
 def conflicting_sources(hits: list[Hit]) -> list[tuple[str, str]]:
     """Pairs in the top three passages whose documents are recorded as contradicting each other."""
     top = [h.chunk for h in hits[:3]]
-    return [
-        (a.chunk_id, b.chunk_id) for i, a in enumerate(top) for b in top[i + 1 :] if b.doc_id in a.conflicts_with
-    ]
+    return [(a.chunk_id, b.chunk_id) for i, a in enumerate(top) for b in top[i + 1 :] if b.doc_id in a.conflicts_with]

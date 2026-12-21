@@ -66,7 +66,8 @@ class Store:
         )
 
     def audit(self, incident_id: str | None = None, limit: int = 100, before: int | None = None) -> list[dict[str, Any]]:
-        where, args = ["1=1"], []
+        where: list[str] = ["1=1"]
+        args: list[Any] = []
         if incident_id:
             where.append("incident_id=?")
             args.append(incident_id)
@@ -142,8 +143,16 @@ class Store:
         return None
 
     def create(
-        self, actor: Principal, *, key: str, payload_hash: str, summary: str, asset: str, channel: str,
-        assessment: Assessment, duplicate_of: str | None,
+        self,
+        actor: Principal,
+        *,
+        key: str,
+        payload_hash: str,
+        summary: str,
+        asset: str,
+        channel: str,
+        assessment: Assessment,
+        duplicate_of: str | None,
     ) -> tuple[dict[str, Any], bool]:
         a, now, uid = assessment.public(), self.clock(), str(uuid.uuid4())
         with self.db.write() as db:
@@ -154,14 +163,46 @@ class Store:
                 "INSERT INTO incidents(id,submitted_by,channel,idempotency_key,payload_hash,summary,asset,category,severity,route,"
                 "required_role,approvable,abstained,mode,assessment,status,duplicate_of,created_at,updated_at) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?)",
-                (uid, actor.user_id, channel, key, payload_hash, summary, asset, a["category"], a["severity"], a["route"],
-                 a["required_role"], a["approvable"], a["abstained"], a["mode"], _json(a), duplicate_of, now, now),
+                (
+                    uid,
+                    actor.user_id,
+                    channel,
+                    key,
+                    payload_hash,
+                    summary,
+                    asset,
+                    a["category"],
+                    a["severity"],
+                    a["route"],
+                    a["required_role"],
+                    a["approvable"],
+                    a["abstained"],
+                    a["mode"],
+                    _json(a),
+                    duplicate_of,
+                    now,
+                    now,
+                ),
             )
-            self._audit(db, uid, "incident.created", actor.username, {
-                "category": a["category"], "severity": a["severity"], "route": a["route"], "flags": a["flags"], "mode": a["mode"],
-                "engine_version": a["engine_version"], "policy_version": a["policy_version"], "channel": channel,
-                "citations": [c["chunk_id"] for c in a["citations"]], "duplicate_of": duplicate_of, "model": a["model"],
-            })
+            self._audit(
+                db,
+                uid,
+                "incident.created",
+                actor.username,
+                {
+                    "category": a["category"],
+                    "severity": a["severity"],
+                    "route": a["route"],
+                    "flags": a["flags"],
+                    "mode": a["mode"],
+                    "engine_version": a["engine_version"],
+                    "policy_version": a["policy_version"],
+                    "channel": channel,
+                    "citations": [c["chunk_id"] for c in a["citations"]],
+                    "duplicate_of": duplicate_of,
+                    "model": a["model"],
+                },
+            )
             return self._incident(self._get(db, uid)), True
 
     def get(self, incident_id: str) -> dict[str, Any]:
@@ -171,14 +212,17 @@ class Store:
                 {**dict(r), "changes": json.loads(r["changes"]), "created_at": iso(r["created_at"])}
                 for r in db.execute(
                     "SELECT d.id,d.incident_version,d.action,u.username AS actor,d.actor_role,d.reason,d.changes,d.created_at "
-                    "FROM decisions d JOIN users u ON u.id=d.actor_id WHERE incident_id=? ORDER BY incident_version", (incident_id,))
+                    "FROM decisions d JOIN users u ON u.id=d.actor_id WHERE incident_id=? ORDER BY incident_version",
+                    (incident_id,),
+                )
             ]
             job = db.execute("SELECT * FROM jobs WHERE incident_id=?", (incident_id,)).fetchone()
             incident["job"] = self._job(job) if job else None
         return incident
 
     def search(self, *, limit: int, offset: int, q: str | None = None, **filters: str | None) -> dict[str, Any]:
-        where, args = ["1=1"], []
+        where: list[str] = ["1=1"]
+        args: list[Any] = []
         for column in ("status", "category", "severity", "route", "asset"):
             if filters.get(column):
                 where.append(f"{column}=?")
@@ -199,8 +243,15 @@ class Store:
     # Decisions
 
     def decide(
-        self, actor: Principal, incident_id: str, *, action: str, reason: str, expected_version: int,
-        changes: dict[str, Any] | None = None, reassess: Callable[[str, str, str | None], Assessment] | None = None,
+        self,
+        actor: Principal,
+        incident_id: str,
+        *,
+        action: str,
+        reason: str,
+        expected_version: int,
+        changes: dict[str, Any] | None = None,
+        reassess: Callable[[str, str, str | None], Assessment] | None = None,
     ) -> dict[str, Any]:
         """Approve, reject or correct. The caller's role, identity and view of the incident are all checked here."""
         actor.require("incident:decide")
@@ -244,13 +295,33 @@ class Store:
                 db.execute(
                     "UPDATE incidents SET asset=?,category=?,severity=?,route=?,required_role=?,approvable=?,abstained=?,mode=?,"
                     "assessment=?,version=version+1,updated_at=? WHERE id=?",
-                    (asset, a["category"], a["severity"], a["route"], a["required_role"], a["approvable"], a["abstained"], a["mode"],
-                     _json(a), now, incident_id),
+                    (
+                        asset,
+                        a["category"],
+                        a["severity"],
+                        a["route"],
+                        a["required_role"],
+                        a["approvable"],
+                        a["abstained"],
+                        a["mode"],
+                        _json(a),
+                        now,
+                        incident_id,
+                    ),
                 )
-                self._audit(db, incident_id, "review.corrected", actor.username, {
-                    **details, "changes": changes, "previous": {"asset": row["asset"], "category": row["category"], "route": row["route"]},
-                    "route": a["route"], "flags": a["flags"],
-                })
+                self._audit(
+                    db,
+                    incident_id,
+                    "review.corrected",
+                    actor.username,
+                    {
+                        **details,
+                        "changes": changes,
+                        "previous": {"asset": row["asset"], "category": row["category"], "route": row["route"]},
+                        "route": a["route"],
+                        "flags": a["flags"],
+                    },
+                )
             else:
                 raise ValueError("incomplete decision")
         return self.get(incident_id)
@@ -290,7 +361,8 @@ class Store:
                 "SELECT j.*,i.status,i.asset,i.category,d.action FROM jobs j JOIN incidents i ON i.id=j.incident_id "
                 "JOIN decisions d ON d.id=j.decision_id "
                 "WHERE (j.state='queued' AND j.next_attempt_at<=?) OR (j.state='leased' AND j.lease_until<=?) "
-                "ORDER BY j.next_attempt_at,j.created_at LIMIT 1", (now, now),
+                "ORDER BY j.next_attempt_at,j.created_at LIMIT 1",
+                (now, now),
             ).fetchone()
             if not row:
                 return None
@@ -303,10 +375,16 @@ class Store:
                 "UPDATE jobs SET state='leased',attempts=?,lease_token=?,lease_owner=?,lease_until=?,updated_at=? WHERE id=?",
                 (attempt, token, owner, now + LEASE_SECONDS, now, row["id"]),
             )
-            self._audit(db, row["incident_id"], "job.recovered" if recovered else "job.claimed", owner, {"job_id": row["id"], "attempt": attempt})
+            self._audit(
+                db, row["incident_id"], "job.recovered" if recovered else "job.claimed", owner, {"job_id": row["id"], "attempt": attempt}
+            )
             return {
-                "id": row["id"], "incident_id": row["incident_id"], "decision_id": row["decision_id"], "lease_token": token,
-                "operation_id": row["operation_id"], "attempt": attempt,
+                "id": row["id"],
+                "incident_id": row["incident_id"],
+                "decision_id": row["decision_id"],
+                "lease_token": token,
+                "operation_id": row["operation_id"],
+                "attempt": attempt,
                 "payload": {"asset": row["asset"], "category": row["category"], "action": "create_mock_work_order"},
             }
 
@@ -320,11 +398,24 @@ class Store:
             row = self._held(db, job)
             if not row:
                 return False
-            db.execute("UPDATE jobs SET state='delivered',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=? WHERE id=?", (now, row["id"]))
+            db.execute(
+                "UPDATE jobs SET state='delivered',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=? WHERE id=?",
+                (now, row["id"]),
+            )
             self._set_status(db, row["incident_id"], "mock_dispatched", now)
-            self._audit(db, row["incident_id"], "job.mock_delivered", owner, {
-                "job_id": row["id"], "decision_id": row["decision_id"], "attempt": row["attempts"], "receipt": receipt, "real_world_effect": False,
-            })
+            self._audit(
+                db,
+                row["incident_id"],
+                "job.mock_delivered",
+                owner,
+                {
+                    "job_id": row["id"],
+                    "decision_id": row["decision_id"],
+                    "attempt": row["attempts"],
+                    "receipt": receipt,
+                    "real_world_effect": False,
+                },
+            )
             return True
 
     def fail(self, job: dict[str, Any], owner: str, error: str) -> str | None:
@@ -341,13 +432,25 @@ class Store:
                 "UPDATE jobs SET state='queued',lease_token=NULL,lease_until=NULL,next_attempt_at=?,last_error=?,updated_at=? WHERE id=?",
                 (due, error, now, row["id"]),
             )
-            self._audit(db, row["incident_id"], "job.retry_scheduled", owner, {
-                "job_id": row["id"], "attempt": row["attempts"], "error": error, "next_attempt_at": iso(due),
-            })
+            self._audit(
+                db,
+                row["incident_id"],
+                "job.retry_scheduled",
+                owner,
+                {
+                    "job_id": row["id"],
+                    "attempt": row["attempts"],
+                    "error": error,
+                    "next_attempt_at": iso(due),
+                },
+            )
             return "queued"
 
     def _bury(self, db: sqlite3.Connection, row: sqlite3.Row, error: str, now: float) -> None:
-        db.execute("UPDATE jobs SET state='dead_letter',lease_token=NULL,lease_until=NULL,last_error=?,updated_at=? WHERE id=?", (error, now, row["id"]))
+        db.execute(
+            "UPDATE jobs SET state='dead_letter',lease_token=NULL,lease_until=NULL,last_error=?,updated_at=? WHERE id=?",
+            (error, now, row["id"]),
+        )
         self._set_status(db, row["incident_id"], "dead_letter", now)
         self._audit(db, row["incident_id"], "job.dead_letter", "worker", {"job_id": row["id"], "attempts": row["attempts"], "error": error})
 
@@ -362,10 +465,17 @@ class Store:
             if row["state"] != "dead_letter":
                 raise Conflict("Only dead-letter jobs can be restarted.")
             db.execute(
-                "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?", (now, now, job_id)
+                "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?",
+                (now, now, job_id),
             )
             self._set_status(db, row["incident_id"], "approved_for_mock_dispatch", now)
-            self._audit(db, row["incident_id"], "job.redriven", actor.username, {"job_id": job_id, "reason": reason, "decision_id": row["decision_id"]})
+            self._audit(
+                db,
+                row["incident_id"],
+                "job.redriven",
+                actor.username,
+                {"job_id": job_id, "reason": reason, "decision_id": row["decision_id"]},
+            )
             return self._job(db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
 
     # Operations
@@ -378,20 +488,29 @@ class Store:
             return round(sorted(values)[len(values) // 2], 3) if values else None
 
         with self.db.read() as db:
-            waits = [r[0] for r in db.execute(
-                "SELECT MIN(d.created_at)-i.created_at FROM decisions d JOIN incidents i ON i.id=d.incident_id "
-                "WHERE d.action IN ('approve','reject') GROUP BY i.id")]
+            waits = [
+                r[0]
+                for r in db.execute(
+                    "SELECT MIN(d.created_at)-i.created_at FROM decisions d JOIN incidents i ON i.id=d.incident_id "
+                    "WHERE d.action IN ('approve','reject') GROUP BY i.id"
+                )
+            ]
             times = [json.loads(r[0])["elapsed_ms"] for r in db.execute("SELECT assessment FROM incidents WHERE redacted_at IS NULL")]
             receipts = db.execute("SELECT COUNT(*),COALESCE(SUM(deliveries-1),0) FROM mock_receipts").fetchone()
             return {
                 "source": "live database counts",
                 "generated_at": iso(self.clock()),
                 "incidents": sum(counts(db, "status").values()),
-                "by_status": counts(db, "status"), "by_severity": counts(db, "severity"),
-                "by_category": counts(db, "category"), "by_route": counts(db, "route"), "by_mode": counts(db, "mode"),
-                "decisions": counts(db, "action", "decisions"), "jobs": counts(db, "state", "jobs"),
+                "by_status": counts(db, "status"),
+                "by_severity": counts(db, "severity"),
+                "by_category": counts(db, "category"),
+                "by_route": counts(db, "route"),
+                "by_mode": counts(db, "mode"),
+                "decisions": counts(db, "action", "decisions"),
+                "jobs": counts(db, "state", "jobs"),
                 "flagged_duplicates": db.execute("SELECT COUNT(*) FROM incidents WHERE duplicate_of IS NOT NULL").fetchone()[0],
-                "mock_executions": receipts[0], "repeat_deliveries_refused": receipts[1],
+                "mock_executions": receipts[0],
+                "repeat_deliveries_refused": receipts[1],
                 "median_seconds_to_decision": middle(waits),
                 "assessment_ms": {"median": middle(times), "slowest": max(times, default=None), "count": len(times)},
             }
@@ -405,6 +524,9 @@ class Store:
                 (now - older_than_days * 86400,),
             ).fetchall()
             for row in rows:
-                db.execute("UPDATE incidents SET summary='[removed by retention policy]',assessment='{}',redacted_at=? WHERE id=?", (now, row["id"]))
+                db.execute(
+                    "UPDATE incidents SET summary='[removed by retention policy]',assessment='{}',redacted_at=? WHERE id=?",
+                    (now, row["id"]),
+                )
                 self._audit(db, row["id"], "incident.redacted", "retention", {"older_than_days": older_than_days})
             return len(rows)

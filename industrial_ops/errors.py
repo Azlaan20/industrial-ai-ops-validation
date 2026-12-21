@@ -32,7 +32,3 @@ class IdempotencyMismatch(Conflict):
 
 class TooManyRequests(DomainError):
     status, code = 429, "rate_limited"
-
-
-class PayloadTooLarge(DomainError):
-    status, code = 413, "payload_too_large"

@@ -52,7 +52,7 @@ def fetch(directory: Path | None = None) -> Path:
             continue
         url = f"https://huggingface.co/{MODEL_ID}/resolve/{MODEL_REVISION}/{remote}"
         part = target.with_suffix(".part")
-        with urllib.request.urlopen(url, timeout=60) as response, part.open("wb") as out:  # noqa: S310 - fixed https URL
+        with urllib.request.urlopen(url, timeout=60) as response, part.open("wb") as out:
             received = 0
             while block := response.read(1 << 20):
                 received += len(block)
@@ -81,9 +81,7 @@ class Embedder:
         self._tokenizer.enable_truncation(MAX_TOKENS)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = 2
-        self._session = onnxruntime.InferenceSession(
-            str(directory / "model.onnx"), options, providers=["CPUExecutionProvider"]
-        )
+        self._session = onnxruntime.InferenceSession(str(directory / "model.onnx"), options, providers=["CPUExecutionProvider"])
         self._inputs = {i.name for i in self._session.get_inputs()}
         self._cached = lru_cache(maxsize=512)(self._embed)
 

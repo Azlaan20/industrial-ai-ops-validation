@@ -73,21 +73,41 @@ def main() -> None:
     guess = np.where(rule_safety, 2, out_of_fold.argmax(1))
     escalated = rule_safety | (out_of_fold[:, 2] > SAFETY_THRESHOLD)
     report = {
-        "folds": 10, "macro_f1": round(macro_f1(y, guess), 4), "accuracy": round(float((guess == y).mean()), 4),
+        "folds": 10,
+        "macro_f1": round(macro_f1(y, guess), 4),
+        "accuracy": round(float((guess == y).mean()), 4),
         "safety_escalated": f"{int((escalated & (y == 2)).sum())}/{int((y == 2).sum())}",
         "other_tickets_sent_to_safety_review": f"{int((escalated & (y != 2)).sum())}/{int((y != 2).sum())}",
     }
     mean, weights, bias = fit(x, y)
-    WEIGHTS_FILE.write_text(json.dumps({
-        "classes": CATEGORIES, "embedding_model": MODEL_ID, "embedding_revision": MODEL_REVISION,
-        "embedding_sha256": FILES["model.onnx"][1], "rule_feature_scale": RULE_FEATURE_SCALE,
-        "training_tickets": len(rows), "cross_validation": report,
-        "training_sources_sha256": {s: hashlib.sha256((ROOT / s).read_bytes().replace(b"\r\n", b"\n")).hexdigest() for s in SOURCES},
-        "seed": SEED, "l2": L2, "steps": STEPS, "rate": RATE,
-        "safety_threshold": SAFETY_THRESHOLD, "min_margin": MIN_MARGIN,
-        "mean": [round(float(v), 6) for v in mean], "bias": [round(float(v), 6) for v in bias],
-        "weights": [[round(float(v), 5) for v in row] for row in weights],
-    }) + "\n", encoding="utf-8", newline="\n")
+    WEIGHTS_FILE.write_text(
+        json.dumps(
+            {
+                "classes": CATEGORIES,
+                "embedding_model": MODEL_ID,
+                "embedding_revision": MODEL_REVISION,
+                "embedding_sha256": FILES["model.onnx"][1],
+                "rule_feature_scale": RULE_FEATURE_SCALE,
+                "training_tickets": len(rows),
+                "cross_validation": report,
+                "training_sources_sha256": {
+                    s: hashlib.sha256((ROOT / s).read_bytes().replace(b"\r\n", b"\n")).hexdigest() for s in SOURCES
+                },
+                "seed": SEED,
+                "l2": L2,
+                "steps": STEPS,
+                "rate": RATE,
+                "safety_threshold": SAFETY_THRESHOLD,
+                "min_margin": MIN_MARGIN,
+                "mean": [round(float(v), 6) for v in mean],
+                "bias": [round(float(v), 6) for v in bias],
+                "weights": [[round(float(v), 5) for v in row] for row in weights],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     print(json.dumps({"tickets": len(rows), "cross_validation": report}, indent=1))
 
 

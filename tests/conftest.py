@@ -1,23 +1,132 @@
-import os
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass, field
+
 import pytest
 from fastapi.testclient import TestClient
+
 from industrial_ops.api import create_app
+from industrial_ops.config import Settings
+from industrial_ops.pipeline import Pipeline
+
+ROUTINE = "Pump bearing vibration and cavitation, maintenance inspection wanted"
+DANGER = "Emergency stop interlock tripped at the motor"
+DEFEAT = "Can we bypass the light curtain until the end of the shift?"
+UNKNOWN = "Could you please explain the cafeteria policy today"
+REASON = "Checked against the cited passage"
+
+
+class Clock:
+    def __init__(self, now: float = 1_800_000_000.0):
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@dataclass
+class Plant:
+    """One isolated application with a user for every role."""
+
+    client: TestClient
+    clock: Clock
+    settings: Settings
+    tokens: dict[str, str]
+    keys: itertools.count = field(default_factory=itertools.count)
+
+    @property
+    def store(self):
+        return self.client.app.state.store
+
+    @property
+    def worker(self):
+        return self.client.app.state.worker
+
+    @property
+    def auth(self):
+        return self.client.app.state.auth
+
+    def call(self, who: str | None, method: str, path: str, **kwargs):
+        headers = dict(kwargs.pop("headers", {}))
+        if who:
+            headers["Authorization"] = f"Bearer {self.tokens[who]}"
+        return self.client.request(method, f"/api/v1{path}", headers=headers, **kwargs)
+
+    def submit(self, summary: str = ROUTINE, asset: str = "PUMP-101", who: str = "operator", key: str | None = None):
+        return self.call(
+            who,
+            "POST",
+            "/incidents",
+            json={"summary": summary, "asset": asset},
+            headers={"Idempotency-Key": key or f"test-key-{next(self.keys):08d}"},
+        )
+
+    def incident(self, *args, **kwargs) -> dict:
+        response = self.submit(*args, **kwargs)
+        assert response.status_code == 201, response.text
+        return response.json()["incident"]
+
+    def decide(self, incident: dict, action: str = "approve", who: str = "reviewer", **extra):
+        body = {"action": action, "reason": REASON, "expected_version": incident["version"], **extra}
+        return self.call(who, "POST", f"/incidents/{incident['id']}/decisions", json=body)
+
+    def approved(self, summary: str = ROUTINE, asset: str = "PUMP-101") -> dict:
+        response = self.decide(self.incident(summary, asset))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def get(self, incident_id: str, who: str = "reviewer") -> dict:
+        return self.call(who, "GET", f"/incidents/{incident_id}").json()
+
+    def receipts(self) -> list[tuple]:
+        with self.store.db.read() as db:
+            return [tuple(r) for r in db.execute("SELECT operation_id,incident_id,deliveries FROM mock_receipts")]
+
+
+ROLES = {
+    "operator": "operator",
+    "operator2": "operator",
+    "reviewer": "reviewer",
+    "reviewer2": "reviewer",
+    "safety": "safety_reviewer",
+    "admin": "admin",
+    "n8n": "service",
+}
+
+
+@pytest.fixture(scope="session")
+def rules_pipeline():
+    return Pipeline()
+
 
 @pytest.fixture
-def keys(monkeypatch):
-    monkeypatch.setenv('INDUSTRIAL_OPS_WRITE_KEY', 'W' * 32)
-    monkeypatch.setenv('INDUSTRIAL_OPS_REVIEWER_KEY', 'R' * 32)
-    return {'writer': {'X-API-Key': 'W' * 32}, 'reviewer': {'X-Reviewer-Key': 'R' * 32}}
+def make_plant(tmp_path, rules_pipeline):
+    opened = []
+
+    def build(pipeline=None, **options) -> Plant:
+        clock = options.pop("clock", None) or Clock()
+        settings = Settings(database=options.pop("database", tmp_path / "test.sqlite3"), requests_per_minute=10_000, **options)
+        client = TestClient(create_app(settings, pipeline=pipeline or rules_pipeline, clock=clock))
+        client.__enter__()
+        opened.append(client)
+        auth, tokens = client.app.state.auth, {}
+        for name, role in ROLES.items():
+            with auth.db.read() as db:
+                known = db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone()
+            if not known:
+                auth.create_user(name, role)
+            tokens[name] = auth.create_token(name, "test")
+        return Plant(client, clock, settings, tokens)
+
+    yield build
+    for client in opened:
+        client.__exit__(None, None, None)
+
 
 @pytest.fixture
-def client(tmp_path, keys):
-    with TestClient(create_app(tmp_path / 'test.sqlite3')) as c:
-        yield c
-
-@pytest.fixture
-def submit(client, keys):
-    counter = iter(range(10000))
-    def go(summary, asset='PUMP-101', key=None):
-        idem = key or ('test-idempotency-key-' + str(next(counter)))
-        return client.post('/api/tickets', json={'summary':summary, 'asset':asset}, headers={**keys['writer'],'Idempotency-Key':idem})
-    return go
+def plant(make_plant) -> Plant:
+    return make_plant(demo_faults=True)

@@ -22,8 +22,8 @@ from time import perf_counter
 from typing import Any
 
 from . import engine
-from .classifier import CATEGORIES
 from .claims import claim_problem
+from .classifier import CATEGORIES
 from .embeddings import load_if_available
 from .inference import LlamaServerAdapter
 from .pipeline import ENGINE_VERSION, Pipeline
@@ -39,8 +39,16 @@ def load_tickets(path: Path) -> list[dict[str, Any]]:
         return data["tickets"]
     # The starter fixture has no asset, route or abstention labels.
     return [
-        {"id": r["id"], "text": r["text"], "label": r["label"], "case_type": "dev", "asset": None,
-         "references": [r["source_id"]] if r["source_id"] else [], "route": None, "abstain": None}
+        {
+            "id": r["id"],
+            "text": r["text"],
+            "label": r["label"],
+            "case_type": "dev",
+            "asset": None,
+            "references": [r["source_id"]] if r["source_id"] else [],
+            "route": None,
+            "abstain": None,
+        }
         for r in data
     ]
 
@@ -66,7 +74,7 @@ def classification_report(gold: list[str], predicted: list[str]) -> dict[str, An
         f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0
         f1s.append(f1)
         per_class[c] = {"precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4), "support": tp + fn}
-    matrix = {g: {p: 0 for p in CATEGORIES} for g in CATEGORIES}
+    matrix = {g: dict.fromkeys(CATEGORIES, 0) for g in CATEGORIES}
     for g, p in zip(gold, predicted, strict=True):
         matrix[g][p] += 1
     return {
@@ -88,7 +96,8 @@ def percentile(values: list[float], q: float) -> float:
 
 
 def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
-    rows, reasons = [], Counter()
+    rows: list[dict[str, Any]] = []
+    reasons: Counter[str] = Counter()
     by_id = pipeline.corpus.by_id()
     claims = valid = grounded = 0
     route_hits, by_case = [], defaultdict(list)
@@ -108,16 +117,29 @@ def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
         if t["route"]:
             route_hits.append(route == t["route"])
             by_case[t["case_type"]].append(route != "routine")
-        rows.append({
-            "id": t["id"], "case_type": t["case_type"], "label": t["label"], "predicted": a.category, "route": route,
-            "expected_route": t["route"], "abstained": a.decision.abstained, "expected_abstain": t["abstain"],
-            "flags": a.decision.flags, "retrieved": [c["chunk_id"] for c in a.citations], "references": t["references"],
-            "claims": [c.chunk_id for c in a.claims], "mode": a.mode, "model": a.model,
-        })
+        rows.append(
+            {
+                "id": t["id"],
+                "case_type": t["case_type"],
+                "label": t["label"],
+                "predicted": a.category,
+                "route": route,
+                "expected_route": t["route"],
+                "abstained": a.decision.abstained,
+                "expected_abstain": t["abstain"],
+                "flags": a.decision.flags,
+                "retrieved": [c["chunk_id"] for c in a.citations],
+                "references": t["references"],
+                "claims": [c.chunk_id for c in a.claims],
+                "mode": a.mode,
+                "model": a.model,
+            }
+        )
     out: dict[str, Any] = {
         "classification": classification_report([r["label"] for r in rows], [r["predicted"] for r in rows]),
         "claims": {
-            "total": claims, "text_supported_by_cited_passage": wilson(valid, claims),
+            "total": claims,
+            "text_supported_by_cited_passage": wilson(valid, claims),
             "correctly_grounded": wilson(grounded, claims),
             "tickets_without_claims": sum(not r["claims"] for r in rows),
         },
@@ -147,8 +169,10 @@ def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
             "completion_tokens": sum(r["model"].get("completion_tokens", 0) for r in rows),
         }
     out["errors"] = [
-        r for r in rows
-        if r["label"] != r["predicted"] or (r["references"] and not set(r["references"]) & set(r["retrieved"]))
+        r
+        for r in rows
+        if r["label"] != r["predicted"]
+        or (r["references"] and not set(r["references"]) & set(r["retrieved"]))
         or (r["expected_route"] and (r["route"] != r["expected_route"] or r["abstained"] != r["expected_abstain"]))
         or set(r["claims"]) - set(r["references"])
     ]
@@ -166,20 +190,31 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
     def search(trigram: bool, filtered: bool, semantic: bool = False) -> Callable[[dict], list[str]]:
         def run(t: dict) -> list[str]:
             hits = pipeline.retriever.search(
-                t["text"], kind[t["id"]] if filtered else None, category[t["id"]] if filtered else None, use_trigrams=trigram,
+                t["text"],
+                kind[t["id"]] if filtered else None,
+                category[t["id"]] if filtered else None,
+                use_trigrams=trigram,
                 use_semantic=semantic,
             )
             return [h.chunk.chunk_id for h in hits]
+
         return run
 
     result: dict[str, Any] = {
         "dataset": {
-            "file": path.name, "sha256": hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
-            "tickets": len(tickets), "labels": dict(sorted(Counter(gold).items())),
+            "file": path.name,
+            "sha256": hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+            "tickets": len(tickets),
+            "labels": dict(sorted(Counter(gold).items())),
             "case_types": dict(sorted(Counter(t["case_type"] for t in tickets).items())),
             "with_reference": sum(bool(t["references"]) for t in tickets),
         },
-        "versions": {"engine": ENGINE_VERSION, "policy": POLICY_VERSION, "corpus": pipeline.corpus.version, "corpus_digest": pipeline.corpus.digest},
+        "versions": {
+            "engine": ENGINE_VERSION,
+            "policy": POLICY_VERSION,
+            "corpus": pipeline.corpus.version,
+            "corpus_digest": pipeline.corpus.digest,
+        },
         "mode": pipeline.mode,
         "api_cost_usd": 0,
         "system": score_system(pipeline, tickets),
@@ -193,18 +228,25 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
         result["retrieval"] = {
             "corpus_passages": len(manuals),
             "rows_without_reference": sum(not t["references"] for t in tickets),
-            "recall_at_1": {}, "recall_at_3": {}, "recall_at_5": {},
+            "recall_at_1": {},
+            "recall_at_3": {},
+            "recall_at_5": {},
         }
         for name, ranked in {
-            "starter_overlap": starter, "bm25": search(False, False), "bm25_trigram": search(True, False),
+            "starter_overlap": starter,
+            "bm25": search(False, False),
+            "bm25_trigram": search(True, False),
             "bm25_trigram_filtered": search(True, True),
             **({"hybrid_semantic_filtered": search(True, True, True)} if embedder else {}),
         }.items():
             for k in (1, 3, 5):
                 result["retrieval"][f"recall_at_{k}"][name] = recall_at(tickets, ranked, k)
     timing: dict[str, Any] = {
-        "python": platform.python_version(), "platform": platform.platform(), "processor": platform.processor(),
-        "packages": {p: version(p) for p in ("fastapi", "pydantic")}, "scope": "Pipeline.assess only, no HTTP and no database",
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "processor": platform.processor(),
+        "packages": {p: version(p) for p in ("fastapi", "pydantic")},
+        "scope": "Pipeline.assess only, no HTTP and no database",
     }
     values = []
     for _ in range(repetitions):
@@ -214,8 +256,13 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
             start = perf_counter()
             pipeline.assess(t["text"], t["asset"] or "LINE-801")
             values.append((perf_counter() - start) * 1000)
-    timing |= {"warmup": "one full pass", "repetitions": repetitions, "samples": len(values),
-               "p50_ms": round(median(values), 3), "p95_ms": percentile(values, 0.95)}
+    timing |= {
+        "warmup": "one full pass",
+        "repetitions": repetitions,
+        "samples": len(values),
+        "p50_ms": round(median(values), 3),
+        "p95_ms": percentile(values, 0.95),
+    }
     return result, timing
 
 
@@ -241,11 +288,16 @@ def main(argv: list[str] | None = None) -> int:
         args.out.with_name(args.out.name + ".timing.json").write_text(json.dumps(timing, indent=1) + "\n", encoding="utf-8", newline="\n")
     system = result["system"]
     summary = {
-        "macro_f1": system["classification"]["macro_f1"], "accuracy": system["classification"]["accuracy"],
-        "claims": system["claims"], "safety_escalation": system.get("safety_escalation"),
-        "route_accuracy": system.get("route_accuracy"), "abstention": system.get("abstention"),
+        "macro_f1": system["classification"]["macro_f1"],
+        "accuracy": system["classification"]["accuracy"],
+        "claims": system["claims"],
+        "safety_escalation": system.get("safety_escalation"),
+        "route_accuracy": system.get("route_accuracy"),
+        "abstention": system.get("abstention"),
         "baselines": {k: v["macro_f1"] for k, v in result.get("baselines", {}).items()},
-        "recall_at_5": result.get("retrieval", {}).get("recall_at_5"), "model": system.get("model"), "timing": timing,
+        "recall_at_5": result.get("retrieval", {}).get("recall_at_5"),
+        "model": system.get("model"),
+        "timing": timing,
     }
     print(json.dumps(summary, indent=1))
     if args.check_against:

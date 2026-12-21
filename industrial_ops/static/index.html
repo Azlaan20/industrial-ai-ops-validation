@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial AI Operations</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="brand"><h1>Industrial AI Operations</h1><p>Synthetic demo. No real equipment is connected.</p></div>
+  <div class="who" id="who" hidden><span id="mode" class="tag"></span><span id="user"></span><button id="signout" class="quiet">Sign out</button></div>
+</header>
+<nav id="nav" aria-label="Sections" hidden></nav>
+<div id="notice" role="status" aria-live="polite"></div>
+<main id="main" tabindex="-1">
+  <section id="view-signin" class="card narrow">
+    <h2>Sign in</h2>
+    <form id="signin">
+      <label for="username">User name</label><input id="username" autocomplete="username" required maxlength="64">
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="256">
+      <button type="submit">Sign in</button>
+    </form>
+    <p class="hint">Local users and passwords are in <code>.local/credentials.json</code> on this machine.</p>
+  </section>
+
+  <section id="view-incidents" hidden>
+    <div class="split">
+      <div class="card">
+        <h2>Incidents <span id="total" class="count"></span></h2>
+        <form id="filters" class="filters" role="search">
+          <div><label for="f-q">Search</label><input id="f-q" type="search" maxlength="100"></div>
+          <div><label for="f-status">Status</label><select id="f-status"></select></div>
+          <div><label for="f-route">Review</label><select id="f-route"></select></div>
+          <div><label for="f-category">Category</label><select id="f-category"></select></div>
+          <div><label for="f-severity">Severity</label><select id="f-severity"></select></div>
+        </form>
+        <ul id="list" class="list"></ul>
+        <div class="row"><button id="prev" class="quiet">Newer</button><span id="page" class="hint"></span><button id="next" class="quiet">Older</button></div>
+      </div>
+      <article id="detail" class="card" aria-label="Incident detail" tabindex="-1"><p class="empty">Select an incident to see its assessment.</p></article>
+    </div>
+  </section>
+
+  <section id="view-report" class="card narrow" hidden>
+    <h2>Report an incident</h2>
+    <form id="report">
+      <label for="asset">Equipment tag</label><input id="asset" list="assets" required maxlength="64" pattern="[A-Za-z0-9._ \-]+"><datalist id="assets"></datalist>
+      <label for="summary">What happened</label><textarea id="summary" required minlength="12" maxlength="600" rows="5" aria-describedby="report-hint"></textarea>
+      <p id="report-hint" class="hint">Use made-up data only. 12 to 600 characters.</p>
+      <button type="submit">Submit report</button>
+    </form>
+  </section>
+
+  <section id="view-jobs" class="card" hidden><h2>Mock dispatch jobs</h2><p class="hint">A job exists only for an approved incident. Delivery writes a record in the local database and does nothing else.</p><div id="jobs"></div></section>
+  <section id="view-audit" class="card" hidden><h2>Audit log</h2><p id="chain" class="hint"></p><div id="audit"></div></section>
+  <section id="view-metrics" hidden><div id="metrics"></div></section>
+</main>
+
+<dialog id="decide" aria-labelledby="decide-title">
+  <form id="decide-form" method="dialog">
+    <h2 id="decide-title"></h2>
+    <p id="decide-info" class="hint"></p>
+    <div id="correct-fields" hidden>
+      <label for="c-category">Correct category</label><select id="c-category"></select>
+      <label for="c-asset">Correct equipment tag</label><input id="c-asset" list="assets" maxlength="64">
+    </div>
+    <label for="reason">Reason</label><textarea id="reason" rows="4" minlength="12" maxlength="400" required></textarea>
+    <p class="hint">At least 12 characters. The reason is stored permanently in the audit log.</p>
+    <p id="decide-error" class="problem" role="alert"></p>
+    <div class="row"><button type="button" id="decide-cancel" class="quiet">Cancel</button><button type="submit" id="decide-submit"></button></div>
+  </form>
+</dialog>
+<noscript><p class="problem">This dashboard needs JavaScript.</p></noscript>
+</body>
+</html>
