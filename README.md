@@ -21,7 +21,7 @@ uv run python -m industrial_ops.cli demo
 
 The first start downloads an embedding model (134 MB, pinned and hash-checked), creates local users and adds ten example
 reports. Open <http://127.0.0.1:8000> and sign in with a user from `.local/credentials.json`. No account, key or paid
-service is involved. Without the download: add `--rules-only`.
+service is involved. Without the download: add `--rules-only`. Port 8000 in use: add `--port 8010`.
 
 With containers: `docker compose --profile n8n up --build` also starts n8n. See [deployment](docs/DEPLOYMENT.md).
 
