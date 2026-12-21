@@ -189,13 +189,14 @@ def evaluate(path: Path, rules_only: bool = False) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, required=True)
-    parser.add_argument("--out", type=Path)
+    parser.add_argument("--out", type=Path, help="write the timing of this machine to a file")
     parser.add_argument("--rules-only", action="store_true")
     args = parser.parse_args(argv)
-    text = json.dumps(evaluate(args.dataset, args.rules_only), indent=2)
+    result = evaluate(args.dataset, args.rules_only)
     if args.out:
-        args.out.write_text(text + "\n", encoding="utf-8", newline="\n")
-    print(text)
+        timing = {"dataset": result["dataset"], "engine": result["engine"], **result["timing"]}
+        args.out.write_text(json.dumps(timing, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(json.dumps(result, indent=2))
     return 0
 
 

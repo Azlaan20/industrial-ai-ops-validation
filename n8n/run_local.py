@@ -62,7 +62,8 @@ def main():
 
 
 def run(n8n, home, record):
-    hook_secret = secrets.token_urlsafe(24)
+    import smoke
+
     # The app's own worker is off, so only the workflow can move an approved job.
     app_env = {
         **os.environ,
@@ -75,6 +76,7 @@ def run(n8n, home, record):
     cli = [sys.executable, "-m", "industrial_ops.cli"]
     subprocess.run([*cli, "init"], cwd=home, env=app_env, check=True)
     secret = json.loads((home / ".local/credentials.json").read_text())
+    hook_secret = secret["n8n_webhook_secret"]
     n8n_env = {
         "PATH": os.environ["PATH"],
         "HOME": str(home),
@@ -93,26 +95,7 @@ def run(n8n, home, record):
     wanted = (ROOT / "n8n" / "VERSION").read_text().strip()
     version = subprocess.run([n8n, "--version"], env=n8n_env, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
     assert version == wanted, f"n8n {wanted} is pinned, found {version}"
-    credentials = home / "credentials.json"
-    credentials.touch(mode=0o600)
-    credentials.write_text(
-        json.dumps(
-            [
-                {
-                    "id": "p01ServiceToken1",
-                    "name": "Industrial Ops service token",
-                    "type": "httpHeaderAuth",
-                    "data": {"name": "Authorization", "value": f"Bearer {secret['tokens']['n8n']}"},
-                },
-                {
-                    "id": "p01WebhookSecret",
-                    "name": "Industrial Ops webhook secret",
-                    "type": "httpHeaderAuth",
-                    "data": {"name": "X-Webhook-Secret", "value": hook_secret},
-                },
-            ]
-        )
-    )
+    credentials = home / ".local" / "n8n_credentials.json"
     workflow_id = json.loads(WORKFLOW.read_text(encoding="utf-8"))["id"]
     for step in (
         ["import:credentials", f"--input={credentials}"],
@@ -129,6 +112,7 @@ def run(n8n, home, record):
     try:
         wait_for("the service", lambda: call("GET", f"{API}/health/ready")[0] == 200)
         wait_for("n8n", lambda: call("GET", f"{N8N}/healthz/readiness")[0] == 200)
+        smoke.check(secret)
         results = scenarios(secret, hook_secret, home, version, app)
     except BaseException:
         print((home / "n8n.log").read_text()[-3000:], (home / "app.log").read_text()[-1500:], file=sys.stderr)

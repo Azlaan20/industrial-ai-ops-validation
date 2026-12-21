@@ -4,6 +4,9 @@ import json
 import re
 from pathlib import Path
 
+from industrial_ops import cli
+from industrial_ops.config import Settings
+
 ROOT = Path(__file__).parents[1]
 RAW = (ROOT / "n8n" / "incident_workflow.json").read_text(encoding="utf-8")
 FLOW = json.loads(RAW)
@@ -63,3 +66,10 @@ def test_workflow_knows_exactly_the_statuses_of_the_database(plant):
 
 def test_version_is_pinned():
     assert re.fullmatch(r"\d+\.\d+\.\d+", (ROOT / "n8n" / "VERSION").read_text().strip())
+
+
+def test_init_writes_exactly_the_credentials_the_workflow_refers_to(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cli.init(Settings(database=tmp_path / "x.sqlite3"))
+    written = {(c["id"], c["name"]) for c in json.loads((tmp_path / ".local/n8n_credentials.json").read_text())}
+    assert written == {(c["id"], c["name"]) for n in NODES.values() for c in n.get("credentials", {}).values()}
