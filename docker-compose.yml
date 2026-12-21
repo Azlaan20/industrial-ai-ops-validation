@@ -1,20 +1,64 @@
+# docker compose up --build                 dashboard only
+# docker compose --profile n8n up --build   dashboard and n8n
+# Passwords: docker compose exec app cat .local/credentials.json
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+x-n8n: &n8n
+  <<: *hardening
+  image: n8nio/n8n:2.49.9@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+  profiles: [n8n]
+  environment:
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+    N8N_TEMPLATES_ENABLED: "false"
+    N8N_PERSONALIZATION_ENABLED: "false"
+    N8N_SECURE_COOKIE: "false" # plain HTTP on the loopback address only
+    GENERIC_TIMEZONE: UTC
+
 services:
-  industrial-ops:
+  app:
+    <<: *hardening
     build: .
+    image: industrial-ai-ops-validation:local
     ports:
       - "127.0.0.1:8000:8000"
-    environment:
-      INDUSTRIAL_OPS_DB: /app/data/industrial_ops.sqlite3
-      INDUSTRIAL_OPS_WRITE_KEY: ${INDUSTRIAL_OPS_WRITE_KEY:?Set a 20+ character write key}
-      INDUSTRIAL_OPS_REVIEWER_KEY: ${INDUSTRIAL_OPS_REVIEWER_KEY:?Set a 20+ character separate reviewer key}
-    volumes:
-      - industrial_ops_data:/app/data
+      # n8n shares this network namespace, so its port is published here.
+      - "127.0.0.1:5678:5678"
+    volumes: ["app_data:/data"]
     read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    pids_limit: 200
+
+  n8n-setup:
+    <<: *n8n
+    depends_on:
+      app: { condition: service_healthy }
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        n8n import:credentials --input=/app-data/.local/n8n_credentials.json
+        n8n import:workflow --input=/workflow/incident_workflow.json
+        n8n publish:workflow --id=p01IncidentFlow1
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - app_data:/app-data:ro
+      - ./n8n:/workflow:ro
+
+  n8n:
+    <<: *n8n
+    depends_on:
+      app: { condition: service_healthy }
+      n8n-setup: { condition: service_completed_successfully }
+    # Same loopback address as the app: the workflow uses http://127.0.0.1:8000 with and without containers.
+    network_mode: "service:app"
+    volumes: ["n8n_data:/home/node/.n8n"]
+    mem_limit: 2g
+
 volumes:
-  industrial_ops_data:
+  app_data:
+  n8n_data:

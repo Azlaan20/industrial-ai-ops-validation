@@ -1,22 +1,114 @@
-name: Validate
+name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  UV_VERSION: "0.14.0"
+  INDUSTRIAL_OPS_EMBEDDING_DIR: ${{ github.workspace }}/models/bge-small-en-v1.5
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install
-        run: python -m pip install -e '.[test]'
-      - name: Unit and API tests
-        run: python -m pytest -q
-      - name: Offline evaluation
-        run: python -m industrial_ops.evaluate
-      - name: Compile
-        run: python -m compileall -q industrial_ops
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv lock --check
+      - run: uv sync --frozen --python 3.12
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv run --frozen python -m industrial_ops.cli fetch-model
+      - run: uv run --frozen pytest -q -n auto --ignore=tests/browser --cov --cov-report=json
+      - run: uv run --frozen python scripts/check_coverage.py coverage.json
+
+  evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv sync --frozen --python 3.12
+      - run: uv run --frozen python -m industrial_ops.cli fetch-model
+      - name: Frozen files are unchanged
+        run: sha256sum -c evaluation/FROZEN_SHA256.txt
+      - name: Results equal the recorded ones
+        run: uv run --frozen python scripts/check_evaluation.py --out evaluation-run
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: evaluation, path: evaluation-run }
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv sync --frozen --python 3.12 --group browser
+      - run: uv run --frozen --group browser python -m industrial_ops.cli fetch-model
+      - run: uv run --frozen --group browser playwright install --with-deps chromium
+      - run: uv run --frozen --group browser pytest -q tests/browser
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker compose --profile n8n up --build --detach --wait --wait-timeout 300 app n8n
+      - name: n8n moves an incident to mock dispatch after a human decision
+        run: |
+          docker compose exec -T app cat .local/credentials.json > "$RUNNER_TEMP/credentials.json"
+          python3 n8n/smoke.py "$RUNNER_TEMP/credentials.json"
+      - run: docker compose --profile n8n logs --no-color | tail -200
+        if: failure()
+      - run: docker compose --profile n8n down --volumes
+        if: always()
+
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv export --frozen --all-groups --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt" --quiet
+      - run: uv run --frozen pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: Secret scan of the whole history
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+      - run: uv export --frozen --no-default-groups --no-emit-project --format cyclonedx1.5 --output-file sbom.cdx.json --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sbom, path: sbom.cdx.json }
