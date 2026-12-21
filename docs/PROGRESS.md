@@ -17,4 +17,12 @@
 - Real language model run: needs the owner's approval to start the local server.
 - Human review of code and labels.
 
-Paid services used: none. Next command: `git push -u origin main phase1/implementation`.
+Paid services used: none.
+
+## Publish
+
+1. Create an empty public repository `industrial-ai-ops-validation` on GitHub, without README or licence.
+2. `git remote add origin https://github.com/Azlaan20/industrial-ai-ops-validation.git`
+3. `git push -u origin main phase1/implementation`
+4. Open a pull request from `phase1/implementation` to `main`. CI and CodeQL start on their own.
+5. Merge only when every job is green, then update `STATUS.md`.
