@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Published SHA-256 file hashes, not secrets"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^industrial_ops/embeddings\.py$''', '''^docs/(baseline/STARTER_)?SHA256_MANIFEST\.json$''']
+regexes = ['''"[0-9a-f]{64}"''']

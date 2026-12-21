@@ -12,3 +12,6 @@ __pycache__/
 /data/
 .coverage
 .coverage.*
+coverage.json
+/evaluation-run/
+sbom.cdx.json
