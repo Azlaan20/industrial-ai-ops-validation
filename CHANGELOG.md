@@ -10,7 +10,7 @@
 - New dashboard, n8n workflow, containers, CI.
 - Engine 2.1.1: exposed live parts count as a hazard. Found by the final test, see `docs/EVALUATION.md`.
 
-Data from a starter database is not carried over.
+Data from a starter database is not carried over. The service refuses such a file and leaves it alone.
 
 ## 0.1.0
 

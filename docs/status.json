@@ -92,7 +92,7 @@
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
    "status": "PARTIAL",
-   "result": "285 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet",
+   "result": "286 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {

@@ -21,7 +21,7 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 9 browser tests, keyboard and phone width. No test with a screen reader | tests/browser, docs/images |
 | P01-G10 | At least 50 labels, 30 or more complex holdouts, frozen | VERIFIED | 197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator | docs/DATASET.md, evaluation/FROZEN_SHA256.txt |
 | P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, p50 and p95, memory, zero cost. No language model figures | docs/EVALUATION.md |
-| P01-G12 | 20 or more integration tests, coverage, CI run | PARTIAL | 285 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet | docs/TESTING.md, .github/workflows/ci.yml |
+| P01-G12 | 20 or more integration tests, coverage, CI run | PARTIAL | 286 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet | docs/TESTING.md, .github/workflows/ci.yml |
 | P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean locally. CodeQL runs only on GitHub | SECURITY.md |
 | P01-G14 | One-command setup, pinned, backup and restore | PARTIAL | Clean clone and restore drill verified on Windows, clean install and tests on Linux. Containers never built, no Docker here | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
 | P01-G15 | GitHub repository, pull request, CI | NOT STARTED | Local commits only. Publishing needs the owner's GitHub access | git log |

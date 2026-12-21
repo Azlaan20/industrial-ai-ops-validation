@@ -61,7 +61,7 @@ On the test laptop an assessment takes 14 ms (median) and a whole submission 28 
 
 ## Tested
 
-285 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+286 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more

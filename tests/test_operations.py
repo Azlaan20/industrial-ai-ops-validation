@@ -1,5 +1,6 @@
 """Migrations, backup, restore and the command line."""
 
+import contextlib
 import json
 import sqlite3
 
@@ -115,3 +116,13 @@ def test_log_lines_are_json_without_report_text(plant):
         logger.removeHandler(handler)
     entry = json.loads(records[-1])
     assert entry["path"] == "/api/v1/incidents" and entry["status"] == 201 and ROUTINE not in "".join(records)
+
+
+def test_a_database_of_another_program_is_refused_and_left_alone(tmp_path):
+    path = tmp_path / "starter.sqlite3"
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE tickets(id TEXT)")
+    with pytest.raises(RuntimeError, match="starter"):
+        Database(path).migrate()
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        assert [r[0] for r in db.execute("SELECT name FROM sqlite_master")] == ["tickets"]

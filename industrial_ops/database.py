@@ -52,6 +52,11 @@ class Database:
         with self.read() as db:
             db.execute("PRAGMA journal_mode=WAL")
         with self.write() as db:
+            tables = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if tables and "schema_migrations" not in tables:
+                raise RuntimeError(
+                    f"{self.path} belongs to another program or to the Phase 1 starter. Move it away or set INDUSTRIAL_OPS_DB."
+                )
             db.execute("CREATE TABLE IF NOT EXISTS schema_migrations(name TEXT PRIMARY KEY)")
             done = {r["name"] for r in db.execute("SELECT name FROM schema_migrations")}
             files = sorted(MIGRATIONS.glob("*.sql"))

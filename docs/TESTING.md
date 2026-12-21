@@ -1,7 +1,7 @@
 # Testing
 
 ```
-uv run pytest -n auto --ignore=tests/browser --cov        # 285 tests
+uv run pytest -n auto --ignore=tests/browser --cov        # 286 tests
 uv run --group browser playwright install chromium
 uv run --group browser pytest tests/browser               # 9 tests
 uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios
@@ -40,3 +40,4 @@ kept as a baseline. The 30 API tests were replaced: the two shared keys, the pag
 
 - The n8n workflow used a status name that the API does not have. Every simulated check had passed.
 - A fresh Windows clone did not start, because Git changed the line endings of hash-checked files.
+- The demo crashed with a raw traceback on a leftover starter database. It now says what to do.
