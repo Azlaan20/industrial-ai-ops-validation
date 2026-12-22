@@ -276,7 +276,8 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             reason=body.reason,
             expected_version=body.expected_version,
             changes=changes,
-            reassess=lambda text, asset, category: engine.assess(text, asset, category=category),
+            reassess=lambda text, asset, category, kept: engine.assess(text, asset, category=category, extra_flags=kept),
+            blockers=engine.approval_blockers,
         )
 
     @app.post("/api/v1/incidents/{incident_id}/trace", status_code=204, tags=["workflow"])
@@ -313,7 +314,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
 
     @app.post("/api/v1/jobs/{job_id}/redrive", tags=["operations"])
     def redrive(job_id: IncidentId, body: RedriveInput, who: Annotated[Principal, allow("jobs:redrive")]) -> dict[str, Any]:
-        return store.redrive(who, job_id, body.reason)
+        return store.redrive(who, job_id, body.reason, engine.approval_blockers)
 
     @app.post("/api/v1/worker/tick", tags=["operations"])
     def tick(who: Annotated[Principal, allow("worker:tick")]) -> dict[str, Any]:

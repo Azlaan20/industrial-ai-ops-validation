@@ -1,6 +1,6 @@
 {
  "dataset": "holdout_2.json",
- "engine": "2.1.1",
+ "engine": "2.2.0",
  "mode": "embeddings",
  "reviewer": "simulated, not a person",
  "completed_without_manual_repair": {
@@ -13,8 +13,8 @@
   ]
  },
  "final_states": {
-  "mock_dispatched": 25,
-  "rejected": 42
+  "mock_dispatched": 26,
+  "rejected": 41
  },
  "unhandled_errors": [],
  "replayed_requests_answered_with_the_same_incident": {
@@ -69,13 +69,13 @@
   }
  ],
  "executions": {
-  "receipts": 27,
+  "receipts": 28,
   "repeat_deliveries_refused": 1,
   "incidents_executed_twice": 0,
   "without_approval": 0
  },
  "audit_chain_intact": {
   "intact": true,
-  "entries": 209
+  "entries": 211
  }
 }

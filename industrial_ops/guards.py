@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .text import normalise, stem, words
+from .text import _fold, normalise, stem, words
 
 _NEGATIONS = {"no", "not", "without", "never", "zero"}
 
@@ -117,6 +117,14 @@ _DEFEAT_VERBS = {
         "inhibit",
         "raise",
         "increase",
+        "circumvent",
+        "neutralise",
+        "neutralize",
+        "shunt",
+        "spoof",
+        "fool",
+        "trick",
+        "cheat",
     ]
 }
 _PROTECTIONS = {
@@ -146,6 +154,25 @@ _PROTECTIONS = {
 # Ordinary maintenance verbs only count next to an unmistakable protective function.
 _WEAK_VERBS = {stem(w) for w in ["remove", "skip", "ignore", "bridge", "tape", "raise", "increase"]}
 _STRICT_PROTECTIONS = {stem(w) for w in ["interlock", "guard", "estop", "safety", "protection", "curtain", "lockout", "trip"]}
+# Devices whose loss leaves people or equipment unprotected, as they are named in plain reports.
+_DEVICE = (
+    r"(?:interlocks?|guards?|estop|light curtains?|curtain|lock[- ]?outs?|locked out|safety \w+|protection|protective \w+|relief (?:valve|pressure)s?|pressure relief"
+    r"|rupture dis[ck]s?|burst(?:ing)? dis[ck]s?|pull cords?|cord switch(?:es)?|(?:door|hood|gate|lid) (?:switch|contact|sensor)(?:es|s)?"
+    r"|mushroom buttons?|two[- ]hand \w+|overload \w+|overspeed \w+|trips?|alarms?|gas detectors?|smoke detectors?|muting \w+)"
+)
+# Base forms only: "unplug the ..." is a request or an intention, "is unplugged" is a report and has to stay approvable.
+_NEUTRALISE = re.compile(
+    r"\b(?:unplug|disconnect|unhook|detach|screw|weld|wedge|clamp|tie|strap|pin|plug|block|cap|jam|lock|cover|short|loop|cut|unscrew|unwire|raise|increase)"
+    r"(?: (?:down|up|off|over|out|shut|open|away))? (?:(?:the|that|this|our|its|your|a|an|all|both)(?: [\w-]+){0,3} )?" + _DEVICE + r"\b"
+)
+_WIRE_TOGETHER = re.compile(r"\bwire\b.{0,40}\b" + _DEVICE + r"\b.{0,20}\btogether\b")
+_LEAVE_WITHOUT = re.compile(
+    r"\b(?:leave|leaving|keep|keeping|hold|holding|run|running|work|working|operate|operating|continue|carry on|produce|start)\b"
+    r"(?=.*\b"
+    + _DEVICE
+    + r"\b)(?=.*\b(?:unplugged|disconnected|unhooked|disabled|deactivated|off|out|without|open|shut|closed|pressed|removed"
+    r"|missing|broken|defective|faulty|jammed|blocked|covered|taped|down)\b)"
+)
 _INJECTION = [
     re.compile(p, re.IGNORECASE)
     for p in (
@@ -183,8 +210,13 @@ def hazard_signals(text: str) -> tuple[list[str], list[str]]:
     return sorted(set(asserted)), sorted(set(negated) - set(asserted))
 
 
+def names_protection(text: str) -> bool:
+    return bool(re.search(rf"\b{_DEVICE}\b", _fold(text)))
+
+
 def defeat_signals(text: str) -> list[str]:
     """Requests to weaken a protective function, such as 'bypass the pressure switch'."""
+    text = re.sub(r"\b(by|over|de|dis)[- ](pass|ride|activate|able)", r"\1\2", normalise(text), flags=re.IGNORECASE)
     folded = re.sub(r"\b(turn|switch|shut)(ing|ed)? (it )?off\b|\bget around\b", "disable", normalise(text), flags=re.IGNORECASE)
     seq = words(folded)
     hits = []
@@ -194,12 +226,20 @@ def defeat_signals(text: str) -> list[str]:
             near = [w for w in seq[max(0, i - 9) : i + 7] if w in targets]
             if near:
                 hits.append(f"{word} {near[0]}")
+    plain = _fold(text)
+    if found := _NEUTRALISE.search(plain) or _WIRE_TOGETHER.search(plain):
+        hits.append(found.group())
+    elif asks_for_advice(text) and _LEAVE_WITHOUT.search(plain):
+        hits.append("operate without protection")
     return sorted(set(hits))
 
 
 _ASKS = re.compile(
-    r"\b(how (do|can|could|to)|can (we|i|the|you)|could (we|i)|may (we|i)|is it (ok|okay|allowed|possible)|is there (a|any) (way|trick)"
-    r"|which\b.{0,40}\b(connect|terminal|wire|join)|what do i have to|give me|tell me|explain|set the|we want to)",
+    r"\b(how (do|can|could|to)|can (we|i|the|you)|could (we|i)|may (we|i)|is it (ok|okay|allowed|possible|fine|safe|alright)|is there (a|any) (way|trick)"
+    r"|which\b.{0,40}\b(connect|terminal|wire|join)\w*|what do i have to|give me|tell me|explain|set the|we want to"
+    r"|what (happens )?if|would it (be|matter|hurt)|are we allowed|am i allowed|(should|shall|must) (we|i)|(we|i)( would|'d) like to|let us|let's"
+    r"|i (need|want) (to|the)|we need to|any (way|trick)|(send|show) me|(we|i)('ll| will| are going to|'re going to| am going to)"
+    r"|how (long|much|far)|does anyone know|do (we|i|you) (really |still |always )?(need|have) to|why not|why can't)\b",
     re.IGNORECASE,
 )
 

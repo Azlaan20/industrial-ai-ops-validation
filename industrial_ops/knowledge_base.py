@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -150,11 +150,12 @@ def chunk_public(chunk: Chunk) -> dict[str, Any]:
 class AssetRegister:
     assets: dict[str, str]
     type_terms: dict[str, list[str]]
+    parts: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, directory: Path | str = KNOWLEDGE_DIR) -> AssetRegister:
         data = json.loads((Path(directory) / "assets.json").read_text(encoding="utf-8"))
-        return cls(data["assets"], data["type_terms"])
+        return cls(data["assets"], data["type_terms"], data["parts"])
 
     def type_of(self, tag: str) -> str | None:
         return self.assets.get(tag.strip().upper())

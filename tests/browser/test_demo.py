@@ -104,6 +104,19 @@ def test_correction_cannot_remove_the_safety_review(visit):
     expect(page.locator("#detail .tags").first).to_contain_text("Safety review")
 
 
+def test_correction_cannot_unlock_an_unsafe_request(visit):
+    page = visit("Safety reviewer")
+    pick(page, "bypass the light curtain")
+    page.get_by_role("button", name="Correct", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Category").select_option("maintenance")
+    dialog.get_by_label("Reason").fill("Filed under the wrong category")
+    dialog.get_by_role("button", name="Correct", exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(page.locator("#detail")).to_contain_text("Maintenance", ignore_case=True)
+    expect(page.get_by_role("button", name="Approve mock dispatch")).to_be_disabled()
+
+
 def test_tampering_breaks_the_hash_chain(visit):
     page = visit("Reviewer")
     page.get_by_role("button", name="Audit").click()

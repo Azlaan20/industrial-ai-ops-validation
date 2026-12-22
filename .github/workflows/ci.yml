@@ -59,7 +59,7 @@ jobs:
       - run: uv sync --frozen --python 3.12
       - run: uv run --frozen python -m industrial_ops.cli fetch-model
       - name: Frozen files are unchanged
-        run: sha256sum -c evaluation/FROZEN_SHA256.txt
+        run: sha256sum -c evaluation/FROZEN_SHA256.txt evaluation/RESULTS_SHA256.txt evaluation/PROTOCOL_SHA256.txt
       - name: Results equal the recorded ones
         run: uv run --frozen python scripts/check_evaluation.py --out evaluation-run
       - name: Published figures match the results

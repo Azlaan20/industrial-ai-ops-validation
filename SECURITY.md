@@ -15,6 +15,7 @@ provider and a review. To report a problem, use
 | Script in a report | Text nodes only, strict Content-Security-Policy, Trusted Types without any policy | `test_api.py`, browser suite |
 | Clickjacking, cross-origin reads | No framing, same-origin opener and resource policy, unused browser features switched off | `test_api.py` |
 | Instructions hidden in a report or manual | Text never becomes an instruction. Suspicious text cannot be approved | `test_policy.py`, `test_knowledge.py` |
+| Approving an unsafe request | Blocked by policy, checked again at approval, kept through corrections, and refused by a database trigger | `test_approval_safety.py` |
 | Changed knowledge file | SHA-256 per document, checked at start | `test_knowledge.py` |
 | Changed model file | Pinned revision and SHA-256 | `test_semantic.py` |
 | Changed audit trail | Triggers block edits, hash chain reveals them | `test_tampering_behind_the_triggers_is_detected` |
@@ -37,6 +38,9 @@ nothing. The controls above belong to the installed application.
 - The rate limit counts per process.
 - Anyone who can read the `.local` folder has every demo credential. On Windows the folder relies on your profile's permissions.
 - n8n is pinned, but its own dependencies were not audited here.
+- Unsafe requests are recognised by word patterns and by a question rule that relies on the classifier's safety score. New wording can slip
+  through both. Then the report is still only a mock dispatch after a person has approved it. With `--rules-only`, 6 of 36 known probes stay approvable.
+- Jobs approved under an older policy and still queued during an upgrade are delivered. A restart of a dead job is checked again.
 - Injection detection is a phrase list and can be evaded. The protection is that text has no power, not that it is recognised.
 
 CodeQL reports one finding, "clear-text storage of sensitive information", for the session cookie in `api.py`. It is a false positive: a

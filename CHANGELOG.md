@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0, 2026-12-22
+
+- Security fix: some requests to defeat a protection could be approved by the safety reviewer (H3-45, H3-47 of the final test), others after a correction of the
+  category. The block now covers more wording, stays through corrections, is checked again at approval and restart, and is enforced by a database trigger (migration 0003).
+- Naming a part of the tagged machine no longer counts as a contradiction. Two more tickets get a quote.
+- Protocol for an independent test, reviewer checklist and a tool for blind relabelling.
+- Analysis of false safety escalations and of coverage. Thresholds unchanged. Original results kept and hashed.
+- Engine 2.2.0, policy 1.2.0.
+
 ## 1.1.0, 2026-12-22
 
 - New interface: side navigation, overview tiles that filter the list, progress per incident, light and dark theme. The open page updates itself.

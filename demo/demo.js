@@ -57,7 +57,7 @@ window.demo = (() => {
     if (i.status !== "pending_review") refuse(409, "conflict", "This incident is no longer waiting for a decision.");
     if (i.version !== body.expected_version) refuse(409, "stale_version", "The incident changed since you opened it. Reload it and decide again.");
     if (body.reason.trim().length < 12) refuse(422, "invalid_request", "The reason needs at least 12 characters.");
-    if (body.action === "approve" && !i.approvable) refuse(409, "conflict", "Policy does not allow approval of this incident. Reject it or correct it first.");
+    if (body.action === "approve" && !i.approvable) refuse(409, "conflict", "Policy does not allow approval of this incident.");
     let corrected;
     if (body.action === "correct") {
       const asset = body.asset?.toUpperCase();
@@ -66,6 +66,9 @@ window.demo = (() => {
       if (!corrected) refuse(422, "demo_limit", "This online demo has no assessment for that combination. The installed version calculates it.");
       // A correction may add safety requirements. It cannot take them away.
       if (safety && corrected.required_role !== "safety_reviewer") corrected = { ...corrected, required_role: "safety_reviewer", route: "safety_review", flags: [...new Set([...corrected.flags, "safety_hazard"])].sort() };
+      // What the text itself asks for stays blocked, whatever the category or tag is changed to.
+      const kept = i.flags.filter((f) => f === "safety_defeat_request" || f === "suspicious_input");
+      if (kept.length) corrected = { ...corrected, approvable: false, abstained: true, claims: [], flags: [...new Set([...corrected.flags, ...kept])].sort() };
       if (asset) i.asset = asset;
     }
     const decision = { id: crypto.randomUUID(), action: body.action, actor: actor.username, actor_role: actor.role, reason: body.reason.trim(), created_at: iso(now()) };

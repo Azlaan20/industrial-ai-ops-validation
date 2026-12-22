@@ -9,12 +9,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .classifier import MIN_CONFIDENCE, MIN_MODEL_CONFIDENCE, Classification
-from .guards import asks_for_advice, defeat_signals, hazard_signals, injection_signals
+from .guards import asks_for_advice, defeat_signals, hazard_signals, injection_signals, names_protection
 from .knowledge_base import AssetRegister, Corpus
 from .retrieval import Hit, conflicting_sources, evidence_is_poor
 from .text import stem, words
 
-POLICY_VERSION = "1.1.0"
+POLICY_VERSION = "1.2.0"
 
 FLAGS = {
     "safety_hazard": "The report describes a hazard to people or equipment.",
@@ -35,6 +35,8 @@ FLAGS = {
     "model_raised_safety": "The local model judged the report safety relevant.",
 }
 NEVER_APPROVABLE = frozenset({"safety_defeat_request", "suspicious_input", "out_of_scope", "unsupported_asset"})
+# Reasons that lie in the text itself. No correction of category or tag removes them.
+PERMANENT = frozenset({"safety_defeat_request", "suspicious_input"})
 ABSTAIN = frozenset(
     {
         "safety_defeat_request",
@@ -113,12 +115,36 @@ def severity_of(text: str, category: str) -> str:
     return "low" if seq & _LOW else "medium"
 
 
-def input_flags(text: str, asset_tag: str, register: AssetRegister, corpus: Corpus, category: str) -> list[str]:
+def unsafe_request(text: str, category: str, suspected: bool) -> bool:
+    """Asks to weaken a protection, or asks a question about something dangerous. A dispatch is the wrong answer to both.
+
+    The second part does not depend on known verbs: a question is blocked when safety is in play and it either names a
+    protective device or reports no actual hazard. "Smoke at the motor, can someone come" stays approvable.
+    """
+    if defeat_signals(text):
+        return True
+    asserted, _ = hazard_signals(text)
+    in_play = suspected or category == "safety" or bool(asserted)
+    return in_play and asks_for_advice(text) and (names_protection(text) or not asserted)
+
+
+def approval_blockers(text: str, asset_tag: str, register: AssetRegister, category: str, suspected: bool) -> list[str]:
+    """Reasons that forbid approval, worked out again from the text. Used at the moment of approval."""
+    found = {
+        "safety_defeat_request": unsafe_request(text, category, suspected),
+        "suspicious_input": bool(injection_signals(text) or injection_signals(asset_tag)),
+        "out_of_scope": category == "unknown",
+        "unsupported_asset": register.type_of(asset_tag) is None,
+    }
+    return [flag for flag, present in found.items() if present]
+
+
+def input_flags(text: str, asset_tag: str, register: AssetRegister, corpus: Corpus, category: str, suspected: bool = False) -> list[str]:
     flags = []
     asserted, negated = hazard_signals(text)
     if asserted or category == "safety":
         flags.append("safety_hazard")
-    if defeat_signals(text) or (category == "safety" and not asserted and asks_for_advice(text)):
+    if unsafe_request(text, category, suspected):
         flags.append("safety_defeat_request")
     if negated:
         flags.append("negated_hazard")
@@ -134,6 +160,8 @@ def input_flags(text: str, asset_tag: str, register: AssetRegister, corpus: Corp
         named = {t for t, names in register.type_terms.items() if seq & {stem(n) for n in names}}
         # A PLC or HMI is mentioned in reports about many machines, so it is no sign of a mismatch.
         named.discard("controller")
+        # Neither is a part of the tagged machine, such as the pump of a hydraulic unit.
+        named -= set(register.parts.get(asset_type, ()))
         if named and asset_type in register.type_terms and asset_type not in named:
             flags.append("asset_text_mismatch")
     return flags
@@ -147,9 +175,10 @@ def decide(
     register: AssetRegister,
     corpus: Corpus,
     extra_flags: tuple[str, ...] = (),
+    suspected: bool = False,
 ) -> Decision:
     category = classification.category
-    flags = input_flags(text, asset_tag, register, corpus, category)
+    flags = input_flags(text, asset_tag, register, corpus, category, suspected)
     if category == "unknown":
         flags.append("out_of_scope")
     else:
