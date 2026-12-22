@@ -1,6 +1,6 @@
 # Requirement status
 
-As of 2026-12-22, everything measured locally. Machine-readable: [status.json](status.json).
+As of 2026-12-22, measured locally and in CI. Machine-readable: [status.json](status.json).
 
 **Decision: PARTIAL, REVIEW REQUIRED.** The software works and is tested. It is not a pass, because the final test missed two gates
 (macro-F1 0.8487 instead of 0.85, 14 of 15 safety cases), and no person has reviewed the code or the labels.
@@ -21,10 +21,10 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 9 browser tests, keyboard and phone width. No test with a screen reader | tests/browser, docs/images |
 | P01-G10 | At least 50 labels, 30 or more complex holdouts, frozen | VERIFIED | 197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator | docs/DATASET.md, evaluation/FROZEN_SHA256.txt |
 | P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost | docs/EVALUATION.md |
-| P01-G12 | 20 or more integration tests, coverage, CI run | PARTIAL | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet | docs/TESTING.md, .github/workflows/ci.yml |
-| P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean locally. CodeQL runs only on GitHub | SECURITY.md |
-| P01-G14 | One-command setup, pinned, backup and restore | PARTIAL | Clean clone and restore drill verified on Windows, clean install and tests on Linux. Containers never built, no Docker here | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
-| P01-G15 | GitHub repository, pull request, CI | NOT STARTED | Local commits only. Publishing needs the owner's GitHub access | git log |
+| P01-G12 | 20 or more integration tests, coverage, CI run | VERIFIED | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass | docs/TESTING.md, .github/workflows/ci.yml |
+| P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean, CodeQL analysis runs in CI. No independent security review | SECURITY.md |
+| P01-G14 | One-command setup, pinned, backup and restore | VERIFIED | Clean clone and restore drill on Windows, clean install and tests on Linux. Containers built and exercised in CI | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
+| P01-G15 | GitHub repository, pull request, CI | PARTIAL | Public repository, CI and CodeQL pass on the phase branch. Pull request still to be opened | .github/workflows |
 | P01-G16 | Walkthrough and portfolio entry | PARTIAL | Walkthrough and screenshots done. Portfolio entry waits for a public repository | docs/WALKTHROUGH.md |
 | P01-G17 | CV text and interview guide | IMPLEMENTED | Handed to the owner privately, not part of this repository | not in the repository |
 | P01-G18 | Final report | VERIFIED | This register | docs/STATUS.md, docs/status.json |
@@ -33,4 +33,3 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 
 1. A person relabels the final set blind and reviews `policy.py`, `store.py` and `auth.py`.
 2. New tickets by another author, scored once, reach both missed gates.
-3. CI passes on GitHub, including containers and CodeQL.

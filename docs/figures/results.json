@@ -1,0 +1,27 @@
+{
+  "test_set": "holdout_3.json",
+  "tickets": 69,
+  "macro_f1": 0.8487,
+  "macro_f1_keyword_baseline": 0.3353,
+  "safety_escalation": {
+    "hits": 14,
+    "of": 15
+  },
+  "false_safety_escalations": {
+    "hits": 15,
+    "of": 54
+  },
+  "recall_at_5": {
+    "hits": 48,
+    "of": 53
+  },
+  "grounded_statements": {
+    "hits": 28,
+    "of": 30
+  },
+  "workflow_runs_completed": {
+    "hits": 197,
+    "of": 197
+  },
+  "duplicate_or_unapproved_dispatches": 0
+}

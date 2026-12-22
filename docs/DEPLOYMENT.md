@@ -17,8 +17,8 @@ docker compose --profile n8n down         # add --volumes to delete the data as 
 ```
 
 Images are pinned by digest. The app runs as an unprivileged user with a read-only file system and no capabilities. Both ports are
-published on 127.0.0.1 only. **Docker was not available on the development machine.** CI builds the image, starts both services and
-moves an incident through n8n. Treat the containers as unverified until that job has passed.
+published on 127.0.0.1 only. Verified in CI, which builds the image, starts both services and moves an incident through n8n.
+The containers have not been run on the development machine, which has no Docker.
 
 ## Settings
 

@@ -91,30 +91,30 @@
   {
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
-   "status": "PARTIAL",
-   "result": "287 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet",
+   "status": "VERIFIED",
+   "result": "287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {
    "id": "P01-G13",
    "requirement": "Threat model, least privilege, supply chain",
    "status": "PARTIAL",
-   "result": "pip-audit and gitleaks clean locally. CodeQL runs only on GitHub",
+   "result": "pip-audit and gitleaks clean, CodeQL analysis runs in CI. No independent security review",
    "evidence": "SECURITY.md"
   },
   {
    "id": "P01-G14",
    "requirement": "One-command setup, pinned, backup and restore",
-   "status": "PARTIAL",
-   "result": "Clean clone and restore drill verified on Windows, clean install and tests on Linux. Containers never built, no Docker here",
+   "status": "VERIFIED",
+   "result": "Clean clone and restore drill on Windows, clean install and tests on Linux. Containers built and exercised in CI",
    "evidence": "docs/DEPLOYMENT.md, docs/RUNBOOK.md"
   },
   {
    "id": "P01-G15",
    "requirement": "GitHub repository, pull request, CI",
-   "status": "NOT STARTED",
-   "result": "Local commits only. Publishing needs the owner's GitHub access",
-   "evidence": "git log"
+   "status": "PARTIAL",
+   "result": "Public repository, CI and CodeQL pass on the phase branch. Pull request still to be opened",
+   "evidence": ".github/workflows"
   },
   {
    "id": "P01-G16",
