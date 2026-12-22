@@ -120,6 +120,6 @@ uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --
 ```
 uv run python -m industrial_ops.cli fetch-model
 uv run python scripts/check_evaluation.py   # current version
-git checkout 7e53616   # engine 2.1.0, exactly the final score
+git checkout bc8667b   # engine 2.1.0, exactly the final score
 uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --check-against evaluation/results/holdout_3_final.json
 ```
