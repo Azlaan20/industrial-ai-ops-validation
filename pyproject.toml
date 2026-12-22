@@ -10,7 +10,7 @@ authors = [{ name = "Azlaan Ranjha" }]
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.7,<3", "httpx>=0.27,<1",
   # Local sentence embeddings. tokenizers 1.0 changed its API.
-  "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers>=0.20,<1",
+  "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers>=0.20,<2",
 ]
 
 [dependency-groups]
