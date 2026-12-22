@@ -82,13 +82,30 @@ Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 
 Peak memory 263 MB. No throughput test was made. API cost: zero.
 
-## Local language model: not verified
+## Local language model: tested, not worth switching on
 
-`inference.py` can use llama.cpp's server. Timeouts, broken JSON, invented sources and unsafe output are tested against a fake
-server. **No real model has been run.** To measure one on the same tickets:
+Qwen2.5-1.5B-Instruct (Q4_K_M, Apache-2.0) ran on llama.cpp b13568, CPU only, on the laptop above. The prompt was written before the first
+test set and never tuned. Same 69 tickets, engine 2.1.1, one run on 2026-12-22. File: `holdout_3_llm.json`.
+
+| Measure | Without | With the language model |
+|---|---|---|
+| Correctly grounded statements | 28/30 = 0.93 | 27/37 = 0.73 |
+| Tickets with a statement | 15 | 20 |
+| Expected review route | 51/69 | 42/69 |
+| Safety cases escalated | 15/15 | 15/15 |
+| Time per assessment, p50 and p95 | 14 ms, 18 ms | 7.8 s, 29 s |
+
+On its own the model chose the right category for 30 of 51 reports and filed most quality reports as maintenance. The checks refused 62 of its
+statements: 28 quotes that were not in the source, 23 that did not support the text, 11 invented sources. One answer broke the format and
+was dropped. 17 reports never reached the model because policy had already withheld statements.
+
+So the model stays off by default. What the run does show is that the limits hold: its answers could not lower a safety route
+or put an unfaithful quote on the screen. Statements from passages that do not fit the report rose from 2 to 10, though. A real timeout and a stopped server
+both fell back to the normal result.
 
 ```
-uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --llm-url http://127.0.0.1:8091 --out results/llm
+llama-server -m qwen2.5-1.5b-instruct-q4_k_m.gguf --host 127.0.0.1 --port 8091 -c 4096 -np 1 -ngl 0
+uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --repetitions 0 --llm-url http://127.0.0.1:8091 --out results/llm
 ```
 
 ## Limits

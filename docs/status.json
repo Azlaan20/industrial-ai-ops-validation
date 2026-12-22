@@ -42,9 +42,9 @@
   {
    "id": "P01-G05",
    "requirement": "Optional local AI path with real inference",
-   "status": "PARTIAL",
-   "result": "The local embedding model really runs. The optional language model path is tested against a fake server only",
-   "evidence": "industrial_ops/inference.py, tests/test_inference.py"
+   "status": "VERIFIED",
+   "result": "Embedding model and a real 1.5B language model both ran locally. The language model lowered quality and stays off. Real timeout and server loss fall back",
+   "evidence": "evaluation/results/holdout_3_llm.json, tests/test_inference.py"
   },
   {
    "id": "P01-G06",
@@ -85,14 +85,14 @@
    "id": "P01-G11",
    "requirement": "Baselines, latency, resources, cost",
    "status": "VERIFIED",
-   "result": "Three baselines, p50 and p95, memory, zero cost. No language model figures",
+   "result": "Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost",
    "evidence": "docs/EVALUATION.md"
   },
   {
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
    "status": "PARTIAL",
-   "result": "286 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet",
+   "result": "287 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {

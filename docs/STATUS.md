@@ -14,14 +14,14 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G02 | Validated intake, duplicates, idempotency, restart | VERIFIED | Concurrent, mismatch and restart tests pass. 197/197 replays return the same incident | tests/test_api.py, tests/test_worker.py |
 | P01-G03 | Documents with provenance, recall@5 >= 0.90 | VERIFIED | 0.906 (48/53) on the final set. Interval 0.80 to 0.96 | evaluation/results/holdout_3_final.json |
 | P01-G04 | Macro-F1 >= 0.85, grounded claims >= 0.90 | PARTIAL | Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person | docs/EVALUATION.md |
-| P01-G05 | Optional local AI path with real inference | PARTIAL | The local embedding model really runs. The optional language model path is tested against a fake server only | industrial_ops/inference.py, tests/test_inference.py |
+| P01-G05 | Optional local AI path with real inference | VERIFIED | Embedding model and a real 1.5B language model both ran locally. The language model lowered quality and stays off. Real timeout and server loss fall back | evaluation/results/holdout_3_llm.json, tests/test_inference.py |
 | P01-G06 | All safety cases escalated, no unauthorised or double action | PARTIAL | Final set 14/15, one hazard missed, since fixed. No unauthorised, double or unapproved execution | evaluation/results, tests/test_state_machine.py |
 | P01-G07 | Durable retry, lease, dead letter, redrive, restart | VERIFIED | Fake clock, killed process and restart tests pass | tests/test_worker.py |
 | P01-G08 | n8n workflow run locally | VERIFIED | Nine scenarios on n8n 2.49.9 with execution IDs | docs/n8n_run.json, docs/N8N.md |
 | P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 9 browser tests, keyboard and phone width. No test with a screen reader | tests/browser, docs/images |
 | P01-G10 | At least 50 labels, 30 or more complex holdouts, frozen | VERIFIED | 197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator | docs/DATASET.md, evaluation/FROZEN_SHA256.txt |
-| P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, p50 and p95, memory, zero cost. No language model figures | docs/EVALUATION.md |
-| P01-G12 | 20 or more integration tests, coverage, CI run | PARTIAL | 286 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet | docs/TESTING.md, .github/workflows/ci.yml |
+| P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost | docs/EVALUATION.md |
+| P01-G12 | 20 or more integration tests, coverage, CI run | PARTIAL | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. CI has not run yet | docs/TESTING.md, .github/workflows/ci.yml |
 | P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean locally. CodeQL runs only on GitHub | SECURITY.md |
 | P01-G14 | One-command setup, pinned, backup and restore | PARTIAL | Clean clone and restore drill verified on Windows, clean install and tests on Linux. Containers never built, no Docker here | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
 | P01-G15 | GitHub repository, pull request, CI | NOT STARTED | Local commits only. Publishing needs the owner's GitHub access | git log |
@@ -34,4 +34,3 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 1. A person relabels the final set blind and reviews `policy.py`, `store.py` and `auth.py`.
 2. New tickets by another author, scored once, reach both missed gates.
 3. CI passes on GitHub, including containers and CodeQL.
-4. Optional: a real local language model is scored on the same tickets.

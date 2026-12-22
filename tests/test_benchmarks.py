@@ -36,6 +36,11 @@ def test_benchmark_is_deterministic_and_reports_a_changed_result(tmp_path, capsy
     capsys.readouterr()
 
 
+def test_zero_repetitions_time_the_scoring_pass():
+    timing = benchmark.evaluate(HOLDOUT, repetitions=0)[1]
+    assert timing["samples"] == 69 and timing["p50_ms"] > 0
+
+
 def test_recorded_final_score_is_the_one_from_before_the_last_fix():
     """The published score must stay the first one. It belongs to engine 2.1.0, not to the current code."""
     final = json.loads((ROOT / "evaluation/results/holdout_3_final.json").read_text(encoding="utf-8"))

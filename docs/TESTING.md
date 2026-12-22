@@ -1,7 +1,7 @@
 # Testing
 
 ```
-uv run pytest -n auto --ignore=tests/browser --cov        # 286 tests
+uv run pytest -n auto --ignore=tests/browser --cov        # 287 tests
 uv run --group browser playwright install chromium
 uv run --group browser pytest tests/browser               # 9 tests
 uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios

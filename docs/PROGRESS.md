@@ -9,12 +9,12 @@
 | | API, dashboard, worker, tests, browser tests | `a13cd36`, `976fe6c` |
 | | Workflow run on a real n8n. A wrong status name found and fixed | `6909b49`, [record](n8n_run.json) |
 | | Linux run, clean Windows clone. Line ending fault found and fixed | `15c279d` |
+| | Real local language model scored: worse than without, stays off | `holdout_3_llm.json` |
 | | Containers, CI, documentation, status | [STATUS.md](STATUS.md) |
 
 ## Open
 
 - Push, pull request and CI: need the owner's GitHub access.
-- Real language model run: needs the owner's approval to start the local server.
 - Human review of code and labels.
 
 Paid services used: none.

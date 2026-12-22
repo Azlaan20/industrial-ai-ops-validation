@@ -95,7 +95,7 @@ def percentile(values: list[float], q: float) -> float:
     return round(ordered[min(len(ordered) - 1, math.ceil(q * len(ordered)) - 1)], 3)
 
 
-def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
+def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] | None = None) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     reasons: Counter[str] = Counter()
     by_id = pipeline.corpus.by_id()
@@ -104,6 +104,8 @@ def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
     model_labels: list[str | None] = []
     for t in tickets:
         a = pipeline.assess(t["text"], t["asset"] or "LINE-801")
+        if elapsed is not None:
+            elapsed.append(a.elapsed_ms)
         retrieved = {c["chunk_id"]: by_id[c["chunk_id"]].text for c in a.citations}
         for claim in a.claims:
             claims += 1
@@ -181,6 +183,7 @@ def score_system(pipeline: Pipeline, tickets: list[dict]) -> dict[str, Any]:
 
 def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: Any = None) -> tuple[dict[str, Any], dict[str, Any]]:
     tickets = load_tickets(path)
+    scoring_pass: list[float] = []
     pipeline = Pipeline(adapter=adapter, embedder=embedder)
     manuals = [{"id": c.chunk_id, "title": c.title, "section": c.section, "text": c.text} for c in pipeline.corpus.chunks]
     gold = [t["label"] for t in tickets]
@@ -217,7 +220,7 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
         },
         "mode": pipeline.mode,
         "api_cost_usd": 0,
-        "system": score_system(pipeline, tickets),
+        "system": score_system(pipeline, tickets, scoring_pass),
     }
     if adapter is None:
         result["baselines"] = {
@@ -248,7 +251,7 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
         "packages": {p: version(p) for p in ("fastapi", "pydantic")},
         "scope": "Pipeline.assess only, no HTTP and no database",
     }
-    values = []
+    values = scoring_pass if repetitions == 0 else []
     for _ in range(repetitions):
         for t in tickets:
             if embedder:
@@ -257,7 +260,7 @@ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: A
             pipeline.assess(t["text"], t["asset"] or "LINE-801")
             values.append((perf_counter() - start) * 1000)
     timing |= {
-        "warmup": "one full pass",
+        "warmup": "one full pass" if repetitions else "none, timed during the scoring pass",
         "repetitions": repetitions,
         "samples": len(values),
         "p50_ms": round(median(values), 3),
@@ -270,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", type=Path, default=ROOT / "fixtures" / "labeled_tickets.json")
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--repetitions", type=int, default=20)
+    parser.add_argument("--repetitions", type=int, default=20, help="timing passes, 0 times the scoring pass itself")
     parser.add_argument("--rules-only", action="store_true", help="do not load the embedding model")
     parser.add_argument("--llm-url")
     parser.add_argument("--llm-model", default="qwen2.5-1.5b-instruct-q4_k_m")

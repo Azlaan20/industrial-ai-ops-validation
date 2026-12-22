@@ -37,8 +37,8 @@ With containers: `docker compose --profile n8n up --build` also starts n8n. See 
 | Dispatch | Mock only. Leases, backoff with jitter, dead letter, redrive, at most one execution per approval |
 | Audit | Append-only, hash-chained, verifiable from the dashboard or the command line |
 
-A local language model can be attached, is off by default and **has not been tested with a real model**, only against a
-fake server. No result here depends on it.
+A local language model can be attached. It is off by default because [the one tested made results worse](docs/EVALUATION.md#local-language-model-tested-not-worth-switching-on):
+grounding fell from 0.93 to 0.73 and an assessment took 8 seconds instead of 14 ms. The safety routing held.
 
 ## Results
 
@@ -61,7 +61,7 @@ On the test laptop an assessment takes 14 ms (median) and a whole submission 28 
 
 ## Tested
 
-286 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+287 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more
