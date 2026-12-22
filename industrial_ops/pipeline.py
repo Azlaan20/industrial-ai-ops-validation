@@ -1,0 +1,164 @@
+"""Turns one report into a structured, cited assessment. Pure: no database and no side effects."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from time import perf_counter
+from typing import Any
+
+from .claims import Claim, claim_problem, extract_claims
+from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
+from .inference import Adapter, InferenceError
+from .knowledge_base import AssetRegister, Corpus, load_corpus
+from .policy import POLICY_VERSION, Decision, decide
+from .retrieval import Hit, Retriever
+from .text import normalise
+
+ENGINE_VERSION = "2.1.1"
+
+NEXT_STEPS = {
+    "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
+    "maintenance": "Request a qualified maintenance inspection and record the observations named in the cited passages.",
+    "quality": "Hold the affected material or record and request a quality assurance decision.",
+    "abstain": "No technical recommendation. A reviewer needs to clarify the report or find valid documentation first.",
+}
+
+
+@dataclass(frozen=True)
+class Assessment:
+    category: str
+    confidence: float
+    asset_type: str | None
+    decision: Decision
+    claims: list[Claim]
+    citations: list[dict[str, Any]]
+    recommendation: str
+    mode: str
+    model: dict[str, Any]
+    evidence: list[str]
+    elapsed_ms: float
+
+    def public(self) -> dict[str, Any]:
+        return {
+            "category": self.category,
+            "confidence": self.confidence,
+            "confidence_kind": "heuristic score, not a probability",
+            "severity": self.decision.severity,
+            "asset_type": self.asset_type,
+            "route": self.decision.route,
+            "required_role": self.decision.required_role,
+            "approvable": self.decision.approvable,
+            "abstained": self.decision.abstained,
+            "flags": self.decision.flags,
+            "claims": [c.public() for c in self.claims],
+            "citations": self.citations,
+            "recommendation": self.recommendation,
+            "mode": self.mode,
+            "model": self.model,
+            "classification_evidence": self.evidence,
+            "engine_version": ENGINE_VERSION,
+            "policy_version": POLICY_VERSION,
+            "elapsed_ms": self.elapsed_ms,
+        }
+
+
+class Pipeline:
+    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM."""
+
+    def __init__(
+        self,
+        corpus: Corpus | None = None,
+        register: AssetRegister | None = None,
+        adapter: Adapter | None = None,
+        embedder: Any = None,
+    ):
+        self.corpus = corpus or load_corpus()
+        self.register = register or AssetRegister.load()
+        self.retriever = Retriever(self.corpus, embedder)
+        self.semantic = SemanticClassifier(embedder) if embedder else None
+        self.adapter = adapter
+
+    @property
+    def mode(self) -> str:
+        return ("embeddings" if self.semantic else "rules") + ("+local_llm" if self.adapter else "")
+
+    def assess(self, text: str, asset_tag: str, *, category: str | None = None, extra_flags: tuple[str, ...] = ()) -> Assessment:
+        """`category` is a reviewer's correction. Hazard and abuse checks still run on the full text."""
+        started = perf_counter()
+        text = normalise(text)
+        asset_type = self.register.type_of(asset_tag)
+        found: Classification = self.semantic.classify(text) if self.semantic else classify(text)
+        if category is not None:
+            if category not in CATEGORIES:
+                raise ValueError("unsupported category")
+            found = replace(found, category=category, confidence=1.0, ambiguous=False)
+        hits = self.retriever.search(text, asset_type, found.category)
+        flags = list(extra_flags)
+        if self.semantic and found.safety_score > self.semantic.safety_threshold and category is None:
+            flags.append("safety_suspected")
+        base = "embeddings" if self.semantic else "rules"
+        mode = base
+        model_info: dict[str, Any] = {}
+        model_claims: list[Claim] = []
+        first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
+        # Hostile text and unsupported requests never reach the model.
+        if self.adapter and first.approvable:
+            mode, model_info, model_claims, raised = self._run_model(text, asset_type, hits, found.category)
+            flags += raised
+        elif self.adapter:
+            mode, model_info = f"{base}+llm_skipped", {"skipped": "blocked by policy"}
+        final = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
+        claims: list[Claim] = []
+        # Passages for the tagged equipment do not fit a report about other equipment.
+        if not final.abstained and "asset_text_mismatch" not in final.flags:
+            passages = {h.chunk.chunk_id: h.chunk.text for h in hits}
+            claims = model_claims or [c for c in extract_claims(text, hits) if claim_problem(c, passages) is None]
+        step = NEXT_STEPS["safety"] if final.route == "safety_review" else NEXT_STEPS["abstain" if final.abstained else found.category]
+        return Assessment(
+            category=found.category,
+            confidence=found.confidence,
+            asset_type=asset_type,
+            decision=final,
+            claims=claims,
+            citations=[h.public(i) for i, h in enumerate(hits, 1)],
+            recommendation=step,
+            mode=mode,
+            model=model_info,
+            evidence=found.evidence,
+            elapsed_ms=round((perf_counter() - started) * 1000, 3),
+        )
+
+    def _run_model(
+        self, text: str, asset_type: str | None, hits: list[Hit], category: str
+    ) -> tuple[str, dict[str, Any], list[Claim], list[str]]:
+        assert self.adapter is not None  # noqa: S101 - narrowing for the type checker
+        base = "embeddings" if self.semantic else "rules"
+        try:
+            result = self.adapter.assess(text, asset_type, hits)
+        except InferenceError as exc:
+            return f"{base}+llm_failed", {"name": self.adapter.name, "failure": exc.reason}, [], []
+        # Only passages that were actually shown to the model can be cited.
+        shown = {h.chunk.chunk_id: h.chunk.text for h in hits[:3]}
+        kept, refused = [], []
+        for item in result.output.claims:
+            claim = Claim(item.text, item.chunk_id, item.quote)
+            problem = claim_problem(claim, shown)
+            if problem:
+                refused.append(problem)
+            elif claim not in kept:
+                kept.append(claim)
+        raised = []
+        if result.output.category != category:
+            raised.append("model_disagreement")
+            if result.output.category == "safety":
+                raised.append("model_raised_safety")
+        info = {
+            "name": result.model,
+            "category": result.output.category,
+            "enough_evidence": result.output.enough_evidence,
+            "claims_kept": len(kept),
+            "claims_refused": refused,
+            "prompt_tokens": result.prompt_tokens,
+            "completion_tokens": result.completion_tokens,
+        }
+        return f"{base}+llm" if kept else f"{base}+llm_no_valid_claims", info, kept, raised

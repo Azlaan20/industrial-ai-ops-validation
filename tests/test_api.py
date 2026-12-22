@@ -1,172 +1,156 @@
+"""Intake, validation, search and error format through the real HTTP stack."""
+
 from concurrent.futures import ThreadPoolExecutor
 
-NORMAL='Pump bearing vibration cavitation maintenance'
-DANGER='Emergency stop interlock tripped at the motor'
-UNKNOWN='Could you please explain the cafeteria policy today'
+import pytest
+from conftest import DANGER, ROUTINE
 
 
-def test_health(client):
-    assert client.get('/health').json()['status']=='ok'
+def test_health_endpoints_report_mode_and_versions(plant):
+    assert plant.client.get("/health/live").json() == {"status": "ok"}
+    ready = plant.client.get("/health/ready").json()
+    assert ready["status"] == "ok" and ready["mode"] == "rules" and ready["passages"] > 30
 
 
-def test_html(client):
-    assert 'Industrial AI Operations' in client.get('/').text
+def test_ready_fails_when_the_database_is_not_migrated(plant):
+    with plant.store.db.write() as db:
+        db.execute("DELETE FROM schema_migrations WHERE name LIKE '0002%'")
+    assert plant.client.get("/health/ready").status_code == 503
 
 
-def test_manuals_public_metadata(client):
-    r=client.get('/api/manuals')
-    assert r.status_code==200
-    assert all('text' not in x for x in r.json())
+def test_submit_returns_a_structured_cited_assessment(plant):
+    incident = plant.incident()
+    a = incident["assessment"]
+    assert (incident["category"], incident["status"], incident["route"]) == ("maintenance", "pending_review", "routine_review")
+    assert a["citations"][0]["chunk_id"] == "M-PUMP-01" and a["citations"][0]["licence"] == "MIT"
+    assert a["mode"] == "rules" and a["claims"]
+    for claim in a["claims"]:
+        source = next(c for c in a["citations"] if c["chunk_id"] == claim["chunk_id"])
+        assert claim["quote"] in source["text"]
 
 
-def test_anonymous_submit_denied(client):
-    assert client.post('/api/tickets',json={'summary':NORMAL,'asset':'PUMP-101'},headers={'Idempotency-Key':'key-long-enough'}).status_code==401
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"summary": "short", "asset": "PUMP-101"},
+        {"summary": "A" * 601, "asset": "PUMP-101"},
+        {"summary": "Machine reported\nunexpected alarm", "asset": "PUMP-101"},
+        {"summary": "\u200b" * 40, "asset": "PUMP-101"},
+        {"summary": ROUTINE, "asset": "../secret"},
+        {"summary": ROUTINE, "asset": "PUMP-101", "status": "approved_for_mock_dispatch"},
+        {"summary": ROUTINE, "asset": "PUMP-101", "submitted_by": "admin"},
+        {"summary": ["not", "text"], "asset": "PUMP-101"},
+        {"asset": "PUMP-101"},
+    ],
+)
+def test_invalid_reports_are_refused_without_echoing_input(plant, body):
+    r = plant.call("operator", "POST", "/incidents", json=body, headers={"Idempotency-Key": "valid-key-000001"})
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_request" and not [v for v in body.values() if str(v) in r.text]
+    assert plant.call("operator", "GET", "/incidents").json()["total"] == 0
 
 
-def test_wrong_writer_key_denied(client):
-    assert client.post('/api/tickets',json={'summary':NORMAL,'asset':'PUMP-101'},headers={'X-API-Key':'invalid','Idempotency-Key':'key-long-enough'}).status_code==401
+def test_idempotency_key_is_required_and_bounded(plant):
+    body = {"summary": ROUTINE, "asset": "PUMP-101"}
+    assert plant.call("operator", "POST", "/incidents", json=body).status_code == 422
+    for key in ("short", "x" * 129, "bad key with spaces"):
+        assert plant.call("operator", "POST", "/incidents", json=body, headers={"Idempotency-Key": key}).status_code == 422
 
 
-def test_missing_writer_configuration(client,keys,monkeypatch):
-    monkeypatch.delenv('INDUSTRIAL_OPS_WRITE_KEY')
-    assert client.get('/api/tickets',headers=keys['writer']).status_code==503
+def test_replay_returns_the_same_incident(plant):
+    first, second = plant.submit(key="repeat-key-0001"), plant.submit(key="repeat-key-0001")
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert first.json()["incident"]["id"] == second.json()["incident"]["id"] and second.json()["created"] is False
 
 
-def test_anonymous_list_denied(client):
-    assert client.get('/api/tickets').status_code==401
+def test_key_reuse_with_other_content_is_a_conflict(plant):
+    plant.submit(key="repeat-key-0002")
+    r = plant.submit(DANGER, key="repeat-key-0002")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "idempotency_mismatch"
 
 
-def test_creates_ticket_with_citations(submit):
-    r=submit(NORMAL)
-    assert r.status_code==201
-    assert r.json()['ticket']['citations']
-    assert r.json()['ticket']['status']=='approved_for_mock_dispatch'
+def test_keys_of_different_users_do_not_collide(plant):
+    a, b = plant.submit(key="shared-key-0001"), plant.submit(DANGER, who="operator2", key="shared-key-0001")
+    assert a.status_code == b.status_code == 201
+    assert a.json()["incident"]["id"] != b.json()["incident"]["id"]
 
 
-def test_reject_bad_asset(client,keys):
-    r=client.post('/api/tickets',json={'summary':NORMAL,'asset':'../secret'},headers={**keys['writer'],'Idempotency-Key':'key-long-enough'})
-    assert r.status_code==422
+def test_concurrent_duplicates_create_one_incident(plant):
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: plant.submit(key="concurrent-key-01"), range(16)))
+    assert sorted(r.status_code for r in results) == [200] * 15 + [201]
+    assert len({r.json()["incident"]["id"] for r in results}) == 1
+    assert plant.call("operator", "GET", "/incidents").json()["total"] == 1
 
 
-def test_reject_short_summary(client,keys):
-    r=client.post('/api/tickets',json={'summary':'short','asset':'TAG-1'},headers={**keys['writer'],'Idempotency-Key':'key-long-enough'})
-    assert r.status_code==422
+def test_similar_report_is_linked_and_escalated_but_not_merged(plant):
+    first = plant.incident("The belt keeps wandering to the left side and rubs on the frame.", "CONV-401")
+    second = plant.incident("The belt keeps wandering to the left side, rubs on the frame!", "CONV-401")
+    other = plant.incident("The belt keeps wandering to the left side and rubs on the frame.", "CONV-402")
+    assert second["duplicate_of"] == first["id"] and "possible_duplicate" in second["flags"] and second["route"] != "routine_review"
+    assert other["duplicate_of"] is None
+    plant.clock.advance(25 * 3600)
+    assert plant.incident("The belt keeps wandering to the left side and rubs on the frame.", "CONV-401")["duplicate_of"] is None
 
 
-def test_reject_oversized_summary(client,keys):
-    r=client.post('/api/tickets',json={'summary':'A'*700,'asset':'TAG-1'},headers={**keys['writer'],'Idempotency-Key':'key-long-enough'})
-    assert r.status_code==422
+def test_search_filter_and_paging(plant):
+    for n in range(5):
+        plant.incident(f"Pump bearing vibration at measuring point number {n * 7919}", "PUMP-101")
+        plant.clock.advance(1)
+    plant.incident(DANGER, "MOTOR-201")
+    page = plant.call("operator", "GET", "/incidents?limit=2&offset=2").json()
+    assert (page["total"], len(page["items"])) == (6, 2)
+    assert plant.call("operator", "GET", "/incidents?category=safety").json()["total"] == 1
+    assert plant.call("operator", "GET", "/incidents?q=motor-201").json()["total"] == 1
+    # Wildcards are literal text.
+    assert plant.call("operator", "GET", "/incidents?q=%25").json()["total"] == 0
+    assert plant.call("operator", "GET", "/incidents", params={"q": "' OR 1=1 --"}).json()["total"] == 0
+    assert plant.call("operator", "GET", "/incidents?limit=1000").status_code == 422
 
 
-def test_reject_control_char(client,keys):
-    r=client.post('/api/tickets',json={'summary':'Machine reported\nunauthorized alarm','asset':'TAG-1'},headers={**keys['writer'],'Idempotency-Key':'key-long-enough'})
-    assert r.status_code==422
+def test_oversized_body_is_refused_with_and_without_length(plant):
+    huge = b'{"summary":"' + b"A" * 20_000 + b'"}'
+    headers = {"Content-Type": "application/json", "Idempotency-Key": "large-key-000001"}
+    assert plant.call("operator", "POST", "/incidents", content=huge, headers=headers).status_code == 413
+
+    def stream():
+        yield from (huge[i : i + 1000] for i in range(0, len(huge), 1000))
+
+    assert plant.call("operator", "POST", "/incidents", content=stream(), headers=headers).status_code == 413
 
 
-def test_require_idempotency_key(client,keys):
-    assert client.post('/api/tickets',json={'summary':NORMAL,'asset':'TAG-1'},headers=keys['writer']).status_code==400
+def test_security_headers_and_request_id(plant):
+    r = plant.client.get("/")
+    assert r.status_code == 200 and "Industrial AI Operations" in r.text
+    assert "script-src 'self'" in r.headers["content-security-policy"] and "unsafe" not in r.headers["content-security-policy"]
+    assert r.headers["x-frame-options"] == "DENY" and len(r.headers["x-request-id"]) == 32
+    assert "<script>" not in r.text and " style=" not in r.text
 
 
-def test_replay_is_idempotent(submit):
-    a=submit(NORMAL,key='repeat-key-test-1234')
-    b=submit(NORMAL,key='repeat-key-test-1234')
-    assert a.json()['ticket']['id']==b.json()['ticket']['id']
-    assert b.json()['created'] is False
+def test_foreign_host_header_is_refused(plant):
+    assert plant.client.get("/health/live", headers={"Host": "attacker.example"}).status_code == 400
 
 
-def test_idempotency_conflict(submit):
-    a=submit(NORMAL,key='conflict-key-test-1234')
-    b=submit(DANGER,key='conflict-key-test-1234')
-    assert a.status_code==201 and b.status_code==409
+def test_unexpected_errors_do_not_leak_details(plant, monkeypatch, caplog):
+    def boom(*_, **__):
+        raise RuntimeError("secret path C:/private")
+
+    monkeypatch.setattr(plant.store, "search", boom)
+    plant.client._transport.raise_server_exceptions = False
+    r = plant.call("operator", "GET", "/incidents")
+    assert r.status_code == 500 and r.json()["error"]["code"] == "internal_error" and "secret" not in r.text
 
 
-def test_review_denied_to_writer(client,keys,submit):
-    tid=submit(DANGER).json()['ticket']['id']
-    assert client.post(f'/api/tickets/{tid}/review',headers=keys['writer'],json={'decision':'approve','reason':'Reviewed sample safety issue'}).status_code==401
+def test_script_in_a_report_is_stored_as_text_and_blocked_from_approval(plant):
+    incident = plant.incident("Pump seal leak <script>alert(1)</script> please check", "PUMP-101")
+    assert "suspicious_input" in incident["flags"] and incident["approvable"] is False
 
 
-def test_high_risk_requires_review(submit):
-    t=submit(DANGER).json()['ticket']
-    assert t['risk']=='high'
-    assert t['status']=='pending_review'
+def test_unknown_incident_and_malformed_id(plant):
+    assert plant.call("operator", "GET", "/incidents/00000000-0000-0000-0000-000000000000").status_code == 404
+    assert plant.call("operator", "GET", "/incidents/not-an-id").status_code == 422
 
 
-def test_reviewer_can_approve(client,keys,submit):
-    tid=submit(DANGER).json()['ticket']['id']
-    r=client.post(f'/api/tickets/{tid}/review',headers=keys['reviewer'],json={'decision':'approve','reason':'Local synthetic example approved for mock dispatch'})
-    assert r.status_code==200
-    assert r.json()['status']=='approved_for_mock_dispatch'
-    assert client.get('/api/outbox',headers=keys['reviewer']).json()[0]['ticket_id']==tid
-
-
-def test_reviewer_can_reject(client,keys,submit):
-    tid=submit(DANGER).json()['ticket']['id']
-    r=client.post(f'/api/tickets/{tid}/review',headers=keys['reviewer'],json={'decision':'reject','reason':'Simulation review rejects this ticket'})
-    assert r.json()['status']=='rejected'
-    assert client.get('/api/outbox',headers=keys['reviewer']).json()==[]
-
-
-def test_duplicate_decision_fails(client,keys,submit):
-    tid=submit(DANGER).json()['ticket']['id']
-    body={'decision':'reject','reason':'Already reviewed as a rejected mock ticket'}
-    assert client.post(f'/api/tickets/{tid}/review',headers=keys['reviewer'],json=body).status_code==200
-    assert client.post(f'/api/tickets/{tid}/review',headers=keys['reviewer'],json=body).status_code==409
-
-
-def test_missing_ticket_returns_404(client,keys):
-    assert client.get('/api/tickets/not-found',headers=keys['writer']).status_code==404
-
-
-def test_reviewer_role_required_for_audit(client,keys):
-    assert client.get('/api/audit',headers=keys['writer']).status_code==401
-
-
-def test_audit_has_creation(client,keys,submit):
-    tid=submit(NORMAL).json()['ticket']['id']
-    events=client.get('/api/audit?ticket_id='+tid,headers=keys['reviewer']).json()
-    assert [r['event'] for r in events][:2] == ['ticket.created','outbox.enqueued']
-
-
-def test_mock_dispatch(client,keys,submit):
-    tid=submit(NORMAL).json()['ticket']['id']
-    r=client.post('/api/mock-worker/process',headers=keys['reviewer'])
-    assert r.json()['state']=='delivered_mock'
-    t=client.get('/api/tickets/'+tid,headers=keys['writer']).json()
-    assert t['status']=='mock_dispatched'
-
-
-def test_mock_failure_retry(client,keys,submit):
-    submit(NORMAL)
-    a=client.post('/api/mock-worker/process?simulate_failure=true',headers=keys['reviewer']).json()
-    b=client.post('/api/mock-worker/process',headers=keys['reviewer']).json()
-    assert a['state']=='retry' and b['state']=='delivered_mock'
-    assert b['attempts']==2
-
-
-def test_mock_deadletter_after_three_failures(client,keys,submit):
-    submit(NORMAL)
-    states=[client.post('/api/mock-worker/process?simulate_failure=true',headers=keys['reviewer']).json()['state'] for _ in range(3)]
-    assert states==['retry','retry','dead_letter']
-    assert client.post('/api/mock-worker/process',headers=keys['reviewer']).json() is None
-
-
-def test_unknown_request_stays_pending(submit):
-    assert submit(UNKNOWN).json()['ticket']['status']=='pending_review'
-
-
-def test_concurrent_replay_one_record(client,keys):
-    def send(_):
-        return client.post('/api/tickets',json={'summary':NORMAL,'asset':'PUMP-101'},headers={**keys['writer'],'Idempotency-Key':'concurrency-replay-key-1234567890'})
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results=list(pool.map(send,range(12)))
-    assert all(r.status_code==201 for r in results)
-    assert len({r.json()['ticket']['id'] for r in results})==1
-    assert len(client.get('/api/tickets',headers=keys['writer']).json())==1
-
-
-def test_wrong_role_cannot_process_outbox(client,keys):
-    assert client.post('/api/mock-worker/process',headers=keys['writer']).status_code==401
-
-
-def test_no_public_ticket_access(client):
-    assert client.get('/api/tickets').status_code==401
+def test_openapi_lists_the_versioned_contract(plant):
+    paths = plant.client.get("/api/v1/openapi.json").json()["paths"]
+    assert {"/api/v1/incidents", "/api/v1/incidents/{incident_id}/decisions", "/api/v1/jobs/{job_id}/redrive"} <= paths.keys()

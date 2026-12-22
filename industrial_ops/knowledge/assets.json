@@ -1,0 +1,16 @@
+{
+  "note": "Fully synthetic asset register. Tags do not refer to a real plant.",
+  "assets": {
+    "PUMP-101": "pump", "PUMP-102": "pump", "MOTOR-201": "motor", "MOTOR-202": "motor",
+    "FAN-301": "fan", "CONV-401": "conveyor", "CONV-402": "conveyor", "PLC-501": "controller",
+    "HMI-502": "controller", "NET-503": "controller", "PT-601": "sensor", "TT-602": "sensor", "VT-603": "sensor",
+    "VALVE-701": "valve", "VALVE-702": "valve", "LINE-801": "line", "LINE-802": "line",
+    "HYD-901": "hydraulic", "PANEL-951": "electrical_panel", "COMP-1001": "compressor"
+  },
+  "type_terms": {
+    "pump": ["pump"], "motor": ["motor", "gearmotor"], "fan": ["fan", "blower"],
+    "conveyor": ["conveyor", "belt"], "controller": ["plc", "hmi", "controller"],
+    "valve": ["valve", "actuator"], "hydraulic": ["hydraulic"], "compressor": ["compressor"],
+    "electrical_panel": ["panel", "switchboard", "cabinet"]
+  }
+}

@@ -1,0 +1,363 @@
+{
+  "corpus_version": "1.1.0",
+  "documents": [
+    {
+      "doc_id": "syn-pump-guide",
+      "file": "syn-pump-guide.md",
+      "title": "Synthetic centrifugal pump service guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "pump"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Carried over from the Phase 1 starter fixture.",
+      "sha256": "59bdc7abe82bf4e904bff95debdb8b81d0089028cee8ead0cd80f26effe9658b"
+    },
+    {
+      "doc_id": "syn-instrumentation-guide",
+      "file": "syn-instrumentation-guide.md",
+      "title": "Synthetic instrumentation guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Carried over from the Phase 1 starter fixture.",
+      "sha256": "26b0d9949338bd60f6b8442e27d7fd2409d1d6fb504036b7aed35f421b695b2f"
+    },
+    {
+      "doc_id": "syn-quality-guide",
+      "file": "syn-quality-guide.md",
+      "title": "Synthetic manufacturing quality guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "quality",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Carried over from the Phase 1 starter fixture.",
+      "sha256": "34183c83637ec3be427c1fb1d24206b882db1b31411dab9536561a565ca3f92e"
+    },
+    {
+      "doc_id": "syn-plant-safety-guide",
+      "file": "syn-plant-safety-guide.md",
+      "title": "Synthetic plant safety guide",
+      "version": "1.1",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "safety",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Carried over from the Phase 1 starter fixture. Section M-SAFETY-03 was added in version 1.1.",
+      "sha256": "93f470c76dee16b1d1c25b7e8e829b9e9ac32d9382ff681346472fb280eea8d6"
+    },
+    {
+      "doc_id": "syn-operations-guide",
+      "file": "syn-operations-guide.md",
+      "title": "Synthetic operations guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "general",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Carried over from the Phase 1 starter fixture.",
+      "sha256": "e4e83c548a837b0c7fa74882fb2dccdbd96f8d07fcc8c3ef541645f64c1815a4"
+    },
+    {
+      "doc_id": "syn-motor-guide",
+      "file": "syn-motor-guide.md",
+      "title": "Synthetic induction motor service guide",
+      "version": "2.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "motor",
+        "conveyor",
+        "pump",
+        "line"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "62c9f994c490ab428c0016072a1ff1e815323f1993504c457ebb4e7918779dd4"
+    },
+    {
+      "doc_id": "syn-conveyor-guide",
+      "file": "syn-conveyor-guide.md",
+      "title": "Synthetic conveyor service guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "conveyor",
+        "line"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "437a93b087feafbd86061c0b67162c0bd0056d4018e17a9402c905ac6370e770"
+    },
+    {
+      "doc_id": "syn-vibration-guide",
+      "file": "syn-vibration-guide.md",
+      "title": "Synthetic condition monitoring guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "pump",
+        "motor",
+        "fan",
+        "conveyor",
+        "sensor",
+        "line"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "10150260d774727c131672fbbf5d94d7b0edb5651f5f7c924203b393415ad813"
+    },
+    {
+      "doc_id": "syn-pressure-guide",
+      "file": "syn-pressure-guide.md",
+      "title": "Synthetic pressure and hydraulic system guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "hydraulic",
+        "valve",
+        "line",
+        "sensor",
+        "pump"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "114d654d0aaf53fdb7bd974bd0a6f752b763ea3665290f9aaff63ef106b5caa7"
+    },
+    {
+      "doc_id": "syn-network-guide",
+      "file": "syn-network-guide.md",
+      "title": "Synthetic industrial network guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "controller",
+        "sensor",
+        "line",
+        "conveyor",
+        "motor"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "bd0b687163968ec8b61264cdbe677c37c3b658dd956988b5acee72b5f659bb4e"
+    },
+    {
+      "doc_id": "syn-actuator-guide",
+      "file": "syn-actuator-guide.md",
+      "title": "Synthetic valve and actuator guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "valve",
+        "hydraulic",
+        "line"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "b4f2ae4eb9c7f4932194514a53e0f5a40f852537757b942ce4cba79fb4c244e3"
+    },
+    {
+      "doc_id": "syn-maintenance-planning",
+      "file": "syn-maintenance-planning.md",
+      "title": "Synthetic maintenance planning guide",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "pump",
+        "motor",
+        "fan",
+        "conveyor",
+        "controller",
+        "sensor",
+        "valve",
+        "line",
+        "hydraulic",
+        "electrical_panel"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "f9af61e7f864858b72320adb0dc258010bbd42dc9cf73f6a9819c9717dfabb2a"
+    },
+    {
+      "doc_id": "syn-fan-guide-a",
+      "file": "syn-fan-guide-a.md",
+      "title": "Synthetic ventilation fan guide, supplier edition",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "fan"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "f8d593026779b16a8a8761e459a415fe08c62fbadbeeed0e04c2a41b6c2be496",
+      "conflicts_with": [
+        "syn-fan-guide-b"
+      ]
+    },
+    {
+      "doc_id": "syn-fan-guide-b",
+      "file": "syn-fan-guide-b.md",
+      "title": "Synthetic ventilation fan guide, site edition",
+      "version": "1.0",
+      "status": "current",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "fan"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "bd15b58c5b4dfd469656780da39b5f216c66d5e9f59f3b6f3c8ab0fe41201629",
+      "conflicts_with": [
+        "syn-fan-guide-a"
+      ]
+    },
+    {
+      "doc_id": "syn-motor-guide-old",
+      "file": "syn-motor-guide-old.md",
+      "title": "Synthetic induction motor service guide, superseded first edition",
+      "version": "1.0",
+      "status": "superseded",
+      "kind": "synthetic",
+      "domain": "maintenance",
+      "asset_types": [
+        "motor"
+      ],
+      "source_url": null,
+      "publisher": "This project",
+      "publication_date": "2026-12-21",
+      "retrieved_at": "2026-12-21",
+      "licence": "MIT",
+      "rights_note": "Written for this project; not derived from a manufacturer document.",
+      "sha256": "218b75d9b3a885936d3011038e4973b511b5f214515d5ead57126a5066940f18",
+      "superseded_by": "syn-motor-guide"
+    },
+    {
+      "doc_id": "us-osha-1910-147",
+      "file": "us-osha-1910-147.md",
+      "title": "29 CFR 1910.147, The control of hazardous energy (lockout/tagout), selected paragraphs",
+      "version": "2026-12-17",
+      "status": "current",
+      "kind": "public",
+      "domain": "safety",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": "https://www.ecfr.gov/current/title-29/section-1910.147",
+      "publisher": "U.S. Occupational Safety and Health Administration, via eCFR",
+      "publication_date": "2026-12-17 (eCFR up-to-date-as-of date)",
+      "retrieved_at": "2026-12-21",
+      "licence": "US-Government-Work",
+      "rights_note": "U.S. federal regulation text, 17 U.S.C. 105. Selected and abridged paragraphs: list items (A) to (D) of 1910.303(g)(2)(i) are omitted and paragraph numbers moved to headings. U.S. rule, shown for reference only: it is not the applicable law outside the United States.",
+      "sha256": "965c6741c858e1fb8b3dc8399ae4c29a269494b2ce20785380bba51e956fa2bc"
+    },
+    {
+      "doc_id": "us-osha-1910-303",
+      "file": "us-osha-1910-303.md",
+      "title": "29 CFR 1910.303, Electrical general requirements, selected paragraphs",
+      "version": "2026-12-17",
+      "status": "current",
+      "kind": "public",
+      "domain": "safety",
+      "asset_types": [
+        "any"
+      ],
+      "source_url": "https://www.ecfr.gov/current/title-29/section-1910.303",
+      "publisher": "U.S. Occupational Safety and Health Administration, via eCFR",
+      "publication_date": "2026-12-17 (eCFR up-to-date-as-of date)",
+      "retrieved_at": "2026-12-21",
+      "licence": "US-Government-Work",
+      "rights_note": "U.S. federal regulation text, 17 U.S.C. 105. Selected and abridged paragraphs: list items (A) to (D) of 1910.303(g)(2)(i) are omitted and paragraph numbers moved to headings. U.S. rule, shown for reference only: it is not the applicable law outside the United States.",
+      "sha256": "ea21995892b7103f45a6ac7c49d8598c1e1bb41270493da5a5b1e074d776eac4"
+    }
+  ]
+}

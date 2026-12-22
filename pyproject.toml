@@ -1,16 +1,66 @@
 [project]
 name = "industrial-ai-ops-validation"
-version = "0.1.0"
-description = "Local-first synthetic industrial ticket triage, grounded retrieval, human approval and audit"
+version = "1.0.0"
+description = "Synthetic industrial incident workflow with cited assessments, human approval and mock dispatch"
+readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.7,<3"]
-[project.optional-dependencies]
-test = ["pytest>=8,<10", "httpx>=0.27,<1"]
-[tool.pytest.ini_options]
-testpaths=["tests"]
-pythonpath=["."]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Azlaan Ranjha" }]
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.7,<3", "httpx>=0.27,<1",
+  # Local sentence embeddings. tokenizers 1.0 changed its API.
+  "numpy>=2,<3", "onnxruntime>=1.20,<2", "tokenizers>=0.20,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-cov>=6", "pytest-xdist>=3", "ruff>=0.8", "mypy>=1.13", "pip-audit>=2.7"]
+browser = ["playwright>=1.49"]
+
 [build-system]
-requires=["setuptools>=70"]
-build-backend="setuptools.build_meta"
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [tool.setuptools.packages.find]
-include=["industrial_ops*"]
+include = ["industrial_ops*"]
+
+[tool.setuptools.package-data]
+industrial_ops = ["knowledge/**/*", "migrations/*.sql", "models/*.json", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["browser: needs Playwright and Chromium"]
+filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]
+
+[tool.coverage.run]
+branch = true
+source = ["industrial_ops"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["industrial_ops/engine.py", "industrial_ops/evaluate.py", "tests/test_starter_engine.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "C4", "PT", "RUF"]
+ignore = ["RUF001", "RUF003", "PT018", "E501", "C408"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B017", "PT011", "PT012", "RUF001"]
+"n8n/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["industrial_ops"]
+follow_imports = "silent"
+exclude = ["industrial_ops/engine.py", "industrial_ops/evaluate.py"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime.*", "tokenizers.*"]
+ignore_missing_imports = true

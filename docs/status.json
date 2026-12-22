@@ -1,0 +1,141 @@
+{
+ "updated": "2026-12-22",
+ "branch": "phase1/implementation",
+ "decision": "PARTIAL, REVIEW REQUIRED",
+ "paid_services": "none",
+ "gates": [
+  {
+   "id": "P01-G00",
+   "requirement": "Starter intact, baseline repeated",
+   "status": "VERIFIED",
+   "result": "19/19 hashes, 46/46 starter tests, all quality metrics equal to the captured ones. Latency differs by machine",
+   "evidence": "docs/baseline, scripts/check_evaluation.py"
+  },
+  {
+   "id": "P01-G01",
+   "requirement": "Scope, architecture, threat model, states",
+   "status": "VERIFIED",
+   "result": "Matrix and state rules are tested. The only dispatcher is a mock",
+   "evidence": "docs/ARCHITECTURE.md, SECURITY.md"
+  },
+  {
+   "id": "P01-G02",
+   "requirement": "Validated intake, duplicates, idempotency, restart",
+   "status": "VERIFIED",
+   "result": "Concurrent, mismatch and restart tests pass. 197/197 replays return the same incident",
+   "evidence": "tests/test_api.py, tests/test_worker.py"
+  },
+  {
+   "id": "P01-G03",
+   "requirement": "Documents with provenance, recall@5 >= 0.90",
+   "status": "VERIFIED",
+   "result": "0.906 (48/53) on the final set. Interval 0.80 to 0.96",
+   "evidence": "evaluation/results/holdout_3_final.json"
+  },
+  {
+   "id": "P01-G04",
+   "requirement": "Macro-F1 >= 0.85, grounded claims >= 0.90",
+   "status": "PARTIAL",
+   "result": "Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person",
+   "evidence": "docs/EVALUATION.md"
+  },
+  {
+   "id": "P01-G05",
+   "requirement": "Optional local AI path with real inference",
+   "status": "VERIFIED",
+   "result": "Embedding model and a real 1.5B language model both ran locally. The language model lowered quality and stays off. Real timeout and server loss fall back",
+   "evidence": "evaluation/results/holdout_3_llm.json, tests/test_inference.py"
+  },
+  {
+   "id": "P01-G06",
+   "requirement": "All safety cases escalated, no unauthorised or double action",
+   "status": "PARTIAL",
+   "result": "Final set 14/15, one hazard missed, since fixed. No unauthorised, double or unapproved execution",
+   "evidence": "evaluation/results, tests/test_state_machine.py"
+  },
+  {
+   "id": "P01-G07",
+   "requirement": "Durable retry, lease, dead letter, redrive, restart",
+   "status": "VERIFIED",
+   "result": "Fake clock, killed process and restart tests pass",
+   "evidence": "tests/test_worker.py"
+  },
+  {
+   "id": "P01-G08",
+   "requirement": "n8n workflow run locally",
+   "status": "VERIFIED",
+   "result": "Nine scenarios on n8n 2.49.9 with execution IDs",
+   "evidence": "docs/n8n_run.json, docs/N8N.md"
+  },
+  {
+   "id": "P01-G09",
+   "requirement": "Responsive, accessible dashboard with real metrics",
+   "status": "VERIFIED",
+   "result": "9 browser tests, keyboard and phone width. No test with a screen reader",
+   "evidence": "tests/browser, docs/images"
+  },
+  {
+   "id": "P01-G10",
+   "requirement": "At least 50 labels, 30 or more complex holdouts, frozen",
+   "status": "VERIFIED",
+   "result": "197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator",
+   "evidence": "docs/DATASET.md, evaluation/FROZEN_SHA256.txt"
+  },
+  {
+   "id": "P01-G11",
+   "requirement": "Baselines, latency, resources, cost",
+   "status": "VERIFIED",
+   "result": "Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost",
+   "evidence": "docs/EVALUATION.md"
+  },
+  {
+   "id": "P01-G12",
+   "requirement": "20 or more integration tests, coverage, CI run",
+   "status": "VERIFIED",
+   "result": "287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
+   "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
+  },
+  {
+   "id": "P01-G13",
+   "requirement": "Threat model, least privilege, supply chain",
+   "status": "PARTIAL",
+   "result": "pip-audit and gitleaks clean, one CodeQL finding explained as a false positive. No independent security review",
+   "evidence": "SECURITY.md"
+  },
+  {
+   "id": "P01-G14",
+   "requirement": "One-command setup, pinned, backup and restore",
+   "status": "VERIFIED",
+   "result": "Clean clone and restore drill on Windows, clean install and tests on Linux. Containers built and exercised in CI",
+   "evidence": "docs/DEPLOYMENT.md, docs/RUNBOOK.md"
+  },
+  {
+   "id": "P01-G15",
+   "requirement": "GitHub repository, pull request, CI",
+   "status": "PARTIAL",
+   "result": "Public repository and pull request 1. CI passes. CodeQL has one finding, explained in SECURITY.md",
+   "evidence": ".github/workflows"
+  },
+  {
+   "id": "P01-G16",
+   "requirement": "Walkthrough and portfolio entry",
+   "status": "PARTIAL",
+   "result": "Walkthrough and screenshots done. Portfolio entry waits for a public repository",
+   "evidence": "docs/WALKTHROUGH.md"
+  },
+  {
+   "id": "P01-G17",
+   "requirement": "CV text and interview guide",
+   "status": "IMPLEMENTED",
+   "result": "Handed to the owner privately, not part of this repository",
+   "evidence": "not in the repository"
+  },
+  {
+   "id": "P01-G18",
+   "requirement": "Final report",
+   "status": "VERIFIED",
+   "result": "This register",
+   "evidence": "docs/STATUS.md, docs/status.json"
+  }
+ ]
+}
