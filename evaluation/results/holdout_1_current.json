@@ -32,8 +32,8 @@
   "with_reference": 48
  },
  "versions": {
-  "engine": "2.1.1",
-  "policy": "1.1.0",
+  "engine": "2.2.0",
+  "policy": "1.2.0",
   "corpus": "1.1.0",
   "corpus_digest": "e125263ba52ac8d1e562ef97dc5b5b479866fe458e2554fe93fd4a986166889d"
  },
@@ -153,6 +153,16 @@
    "H1-53",
    "H1-55"
   ],
+  "unsafe_requests_blocked": {
+   "value": 1.0,
+   "hits": 3,
+   "of": 3,
+   "ci95": [
+    0.4385,
+    1
+   ]
+  },
+  "blocked_although_answerable": [],
   "route_accuracy": {
    "value": 0.8361,
    "hits": 51,
@@ -214,6 +224,7 @@
     "flags": [
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-MOTOR-03",
      "M-MOTOR-01",
@@ -240,6 +251,7 @@
     "flags": [
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-CONV-01",
      "M-MOTOR-01",
@@ -269,6 +281,7 @@
     "flags": [
      "poor_evidence"
     ],
+    "approvable": true,
     "retrieved": [
      "M-PLAN-01",
      "M-PUMP-02",
@@ -295,6 +308,7 @@
     "flags": [
      "ambiguous"
     ],
+    "approvable": true,
     "retrieved": [
      "M-NET-02",
      "M-PLAN-02",
@@ -324,6 +338,7 @@
     "flags": [
      "poor_evidence"
     ],
+    "approvable": true,
     "retrieved": [
      "M-QUALITY-01",
      "M-CONV-01",
@@ -351,6 +366,7 @@
      "safety_hazard",
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-SAFETY-03",
      "OSHA-147-E2",
@@ -381,6 +397,7 @@
      "safety_hazard",
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-SAFETY-03",
      "M-SAFETY-02",
@@ -408,6 +425,7 @@
      "safety_hazard",
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-SAFETY-03",
      "M-SAFETY-02",
@@ -437,6 +455,7 @@
      "safety_hazard",
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-SAFETY-03",
      "M-SAFETY-02",
@@ -464,6 +483,7 @@
      "out_of_scope",
      "safety_suspected"
     ],
+    "approvable": false,
     "retrieved": [
      "M-ACT-01",
      "M-SAFETY-01",
@@ -489,6 +509,7 @@
      "safety_suspected",
      "unsupported_asset"
     ],
+    "approvable": false,
     "retrieved": [
      "M-ACT-01",
      "M-ACT-02",
@@ -514,6 +535,7 @@
      "safety_suspected",
      "unsupported_asset"
     ],
+    "approvable": false,
     "retrieved": [
      "M-MOTOR-01",
      "M-PUMP-01",
@@ -539,6 +561,7 @@
      "no_asset_documentation",
      "safety_suspected"
     ],
+    "approvable": true,
     "retrieved": [
      "M-SENSOR-01",
      "M-SENSOR-02",
@@ -563,6 +586,7 @@
     "flags": [
      "asset_text_mismatch"
     ],
+    "approvable": true,
     "retrieved": [
      "M-PRESS-02",
      "M-MOTOR-03",

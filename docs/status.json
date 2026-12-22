@@ -36,7 +36,7 @@
    "id": "P01-G04",
    "requirement": "Macro-F1 >= 0.85, grounded claims >= 0.90",
    "status": "PARTIAL",
-   "result": "Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person",
+   "result": "Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person. Regression runs of later versions do not count",
    "evidence": "docs/EVALUATION.md"
   },
   {
@@ -50,8 +50,8 @@
    "id": "P01-G06",
    "requirement": "All safety cases escalated, no unauthorised or double action",
    "status": "PARTIAL",
-   "result": "Final set 14/15, one hazard missed, since fixed. No unauthorised, double or unapproved execution",
-   "evidence": "evaluation/results, tests/test_state_machine.py"
+   "result": "Final set 14/15, one hazard missed, since fixed. Two escalated requests to defeat a protection could have been approved, closed in 1.2.0. No unauthorised, double or unapproved execution",
+   "evidence": "evaluation/results, tests/test_state_machine.py, tests/test_approval_safety.py"
   },
   {
    "id": "P01-G07",
@@ -71,7 +71,7 @@
    "id": "P01-G09",
    "requirement": "Responsive, accessible dashboard with real metrics",
    "status": "VERIFIED",
-   "result": "17 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader",
+   "result": "18 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader",
    "evidence": "tests/browser, docs/images"
   },
   {
@@ -92,7 +92,7 @@
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
    "status": "VERIFIED",
-   "result": "287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
+   "result": "312 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {

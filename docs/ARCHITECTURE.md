@@ -52,7 +52,11 @@ so a stale page cannot overwrite a newer decision.
    is enough to raise a safety flag. Without the model files the rules decide alone and the dashboard says so.
 3. `retrieval.py` ranks passages by BM25 and cosine similarity after filtering by equipment type and document version.
 4. `claims.py` quotes only passages that clearly match, verbatim, and rechecks every quote against its source.
-5. `policy.py` turns flags into a review route. It is plain code with no model in it.
+5. `policy.py` turns flags into a review route. It is plain code. The classifier's safety score is one of its inputs and can only add caution.
+
+An unsafe request is a text that asks to weaken a protection, or a question while safety is in play that names a protective device or reports no
+actual hazard. Four layers keep it from being approved: the assessment, the correction (the flag stays), the approval itself, which works the reasons
+out again from the text, and a database trigger that refuses a job for a blocked incident.
 
 ## Authorisation matrix
 

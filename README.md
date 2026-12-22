@@ -45,7 +45,7 @@ With containers: `docker compose --profile n8n up --build` also starts n8n. See 
 | Intake | Dashboard, HTTP API or n8n webhook. Strict schema, idempotency keys, near-duplicate detection |
 | Assessment | Local sentence embeddings with a small trained classifier, plus explicit hazard rules |
 | Evidence | Hybrid keyword and semantic search over 17 versioned documents. Statements are verbatim quotes with a source |
-| Policy | Deterministic. Unclear, unsupported or hostile input is escalated. Requests to defeat a protection can never be approved |
+| Policy | Deterministic. Unclear, unsupported or hostile input is escalated. A recognised request to defeat a protection cannot be approved by any role, not even after a correction |
 | Decision | Approve, reject or correct, always with a reason. Nobody decides on their own report. Safety cases need a safety reviewer |
 | Dispatch | Mock only. Leases, backoff with jitter, dead letter, redrive, at most one execution per approval |
 | Audit | Append-only, hash-chained, verifiable from the dashboard or the command line |
@@ -70,16 +70,22 @@ The price of caution is visible too: 15 of 54 harmless reports went to safety re
 statement. The tickets and labels were written by the same AI assistant as the classifier, so expect lower numbers on
 real reports. Full method, earlier misses and every error: [evaluation](docs/EVALUATION.md).
 
+Version 1.2.0 closed a gap found in that error analysis: two of three requests to defeat a protection had been sent to the safety reviewer,
+but the approve button was not locked. All nine such tickets in the three sets are now blocked for every role. That is a repair on known tickets, not
+evidence about new wording. **No independent person has tested or reviewed this yet.** The [test protocol](docs/INDEPENDENT_TEST_PROTOCOL.md)
+and the [reviewer checklist](docs/REVIEWER_CHECKLIST.md) are ready for someone who wants to.
+
 On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Peak memory is 263 MB. Cost is zero.
 
 ## Tested
 
-287 unit and integration tests, 17 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+312 unit and integration tests, 18 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more
 
 [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Evaluation](docs/EVALUATION.md) · [Dataset](docs/DATASET.md) ·
+[Independent test](docs/INDEPENDENT_TEST_PROTOCOL.md) · [Reviewer checklist](docs/REVIEWER_CHECKLIST.md) ·
 [n8n](docs/N8N.md) · [Deployment](docs/DEPLOYMENT.md) · [Runbook](docs/RUNBOOK.md) · [Three-minute walkthrough](docs/WALKTHROUGH.md) ·
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 

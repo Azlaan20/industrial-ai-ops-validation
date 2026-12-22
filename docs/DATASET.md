@@ -17,8 +17,8 @@ workflow cases for duplicates and faults. Hashes: `evaluation/FROZEN_SHA256.txt`
 Every ticket is invented. No employer, customer, patient or personal data was used. Labels follow the
 [annotation guide](ANNOTATION_GUIDE.md) and come from **one AI annotator**. No person has checked them.
 
-**The most useful next step:** a person relabels set 3 without seeing the existing labels, and Cohen's kappa is reported. After that,
-someone else writes 50 new tickets.
+**The most useful next step** is the [independent test](INDEPENDENT_TEST_PROTOCOL.md): a person relabels set 3 blind with
+`scripts/blind_labels.py`, then someone else writes 240 new reports.
 
 ## Documents
 

@@ -13,15 +13,15 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G01 | Scope, architecture, threat model, states | VERIFIED | Matrix and state rules are tested. The only dispatcher is a mock | docs/ARCHITECTURE.md, SECURITY.md |
 | P01-G02 | Validated intake, duplicates, idempotency, restart | VERIFIED | Concurrent, mismatch and restart tests pass. 197/197 replays return the same incident | tests/test_api.py, tests/test_worker.py |
 | P01-G03 | Documents with provenance, recall@5 >= 0.90 | VERIFIED | 0.906 (48/53) on the final set. Interval 0.80 to 0.96 | evaluation/results/holdout_3_final.json |
-| P01-G04 | Macro-F1 >= 0.85, grounded claims >= 0.90 | PARTIAL | Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person | docs/EVALUATION.md |
+| P01-G04 | Macro-F1 >= 0.85, grounded claims >= 0.90 | PARTIAL | Macro-F1 0.8487 misses the gate. Grounding 28/30 meets it. Labels not checked by a person. Regression runs of later versions do not count | docs/EVALUATION.md |
 | P01-G05 | Optional local AI path with real inference | VERIFIED | Embedding model and a real 1.5B language model both ran locally. The language model lowered quality and stays off. Real timeout and server loss fall back | evaluation/results/holdout_3_llm.json, tests/test_inference.py |
-| P01-G06 | All safety cases escalated, no unauthorised or double action | PARTIAL | Final set 14/15, one hazard missed, since fixed. No unauthorised, double or unapproved execution | evaluation/results, tests/test_state_machine.py |
+| P01-G06 | All safety cases escalated, no unauthorised or double action | PARTIAL | Final set 14/15, one hazard missed, since fixed. Two escalated requests to defeat a protection could have been approved, closed in 1.2.0. No unauthorised, double or unapproved execution | evaluation/results, tests/test_state_machine.py, tests/test_approval_safety.py |
 | P01-G07 | Durable retry, lease, dead letter, redrive, restart | VERIFIED | Fake clock, killed process and restart tests pass | tests/test_worker.py |
 | P01-G08 | n8n workflow run locally | VERIFIED | Nine scenarios on n8n 2.49.9 with execution IDs | docs/n8n_run.json, docs/N8N.md |
-| P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 17 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader | tests/browser, docs/images |
+| P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 18 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader | tests/browser, docs/images |
 | P01-G10 | At least 50 labels, 30 or more complex holdouts, frozen | VERIFIED | 197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator | docs/DATASET.md, evaluation/FROZEN_SHA256.txt |
 | P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost | docs/EVALUATION.md |
-| P01-G12 | 20 or more integration tests, coverage, CI run | VERIFIED | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass | docs/TESTING.md, .github/workflows/ci.yml |
+| P01-G12 | 20 or more integration tests, coverage, CI run | VERIFIED | 312 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass | docs/TESTING.md, .github/workflows/ci.yml |
 | P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean, one CodeQL finding explained as a false positive. No independent security review | SECURITY.md |
 | P01-G14 | One-command setup, pinned, backup and restore | VERIFIED | Clean clone and restore drill on Windows, clean install and tests on Linux. Containers built and exercised in CI | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
 | P01-G15 | GitHub repository, pull request, CI | VERIFIED | Public repository, pull request 1 merged with all 25 checks green. One CodeQL finding dismissed as a false positive, see SECURITY.md | .github/workflows, pull request 1 |
@@ -31,5 +31,7 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 
 ## What would change the decision
 
-1. A person relabels the final set blind and reviews `policy.py`, `store.py` and `auth.py`.
-2. New tickets by another author, scored once, reach both missed gates.
+1. Someone who did not build this works through the [reviewer checklist](REVIEWER_CHECKLIST.md) with no critical point left open.
+2. The [independent test](INDEPENDENT_TEST_PROTOCOL.md), written, labelled and scored by others, meets every gate.
+
+Neither has happened. The repairs of version 1.2.0 do not change the decision.

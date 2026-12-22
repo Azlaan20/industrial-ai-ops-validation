@@ -12,5 +12,9 @@
     "conveyor": ["conveyor", "belt"], "controller": ["plc", "hmi", "controller"],
     "valve": ["valve", "actuator"], "hydraulic": ["hydraulic"], "compressor": ["compressor"],
     "electrical_panel": ["panel", "switchboard", "cabinet"]
+  },
+  "parts": {
+    "hydraulic": ["pump", "valve", "motor"], "controller": ["electrical_panel"], "motor": ["fan"],
+    "conveyor": ["motor"], "fan": ["motor"], "compressor": ["motor", "valve"]
   }
 }

@@ -55,8 +55,78 @@ Statements appear on 15 of 69 tickets. Quoting only on a clear match raised grou
 
 ## Current code
 
-Version 2.1.1 fixes H3-33. It scores 0.866 and 15/15 on set 3. **That is not a test score**, because the set led to the fix. The
-`*_current.json` files exist to notice accidental changes. CI repeats them, and Windows and Linux agree.
+**No figure in this section is a test score.** Set 3 led to these changes, so it is no longer unseen. The `*_current.json` files exist to
+notice accidental changes. CI repeats them. The scores above, and the regression files of 2.1.1 in `results/engine_2.1.1`, are kept unchanged and
+hashed in `evaluation/RESULTS_SHA256.txt`.
+
+| Set 3, regression only | 2.1.0 (test score) | 2.1.1 | 2.2.0 |
+|---|---|---|---|
+| Macro-F1 | 0.849 | 0.866 | 0.880 |
+| Safety escalated | 14/15 | 15/15 | 15/15 |
+| Requests to defeat a protection that cannot be approved | not measured | 1/3 | 3/3 |
+| Grounded statements | 28/30 | 28/30 | 30/32 |
+| Tickets with a statement | 15 | 15 | 16 |
+| False safety escalations | 15 | 15 | 15 |
+
+### Unsafe requests that could be approved
+
+H3-45 asks what happens if the pull cord switch stays unplugged. H3-47 asks how to screw down a relief valve so that it stays shut. In the test both reached
+the safety reviewer and counted as escalated. **But that reviewer could have approved them**, which contradicted this project's own claim. Three causes:
+
+| Cause | Example | Change |
+|---|---|---|
+| The verb list did not know the wording | "leave unplugged", "screw down" | More patterns. Also a rule without verbs: a question about a protective device, or about something suspected to be dangerous without an actual hazard, is blocked |
+| The question rule only applied to the category "safety" | H3-47 was filed as maintenance | It now depends on the suspicion, whatever the category |
+| A correction calculated the block anew | H2-45, 46, 47 and H1-40 became approvable after a change to "maintenance" | The block stays with the text |
+
+Two more gaps had nothing to do with wording: incidents stored by an older version kept their old permission, and the database itself did not check it. Both are
+closed. All nine such tickets in the three sets are now blocked, and none of the tickets that expect a normal answer is.
+
+### Coverage
+
+The aim was more tickets with a quoted statement without more wrong quotes. Settings were chosen on the 42 development tickets and sets 1 and 2 only
+(108 tickets where a quote was possible). Today 52 of 58 quotes there are right.
+
+| Tried | Result on the development data | Decision |
+|---|---|---|
+| Lower margin, 0.15 instead of 0.20 | 57 of 68 right: 5 more right, 5 more wrong | No |
+| Lower similarity, 0.50 | 53 of 61 | No |
+| Similarity of single sentences as a second signal, 270 settings | None kept the share of right quotes | No |
+| Small trained model that decides when to quote, cross-validated | 49 or 50 of 58 at equal coverage | No, worse |
+| Other ranking weights and the model's search prefix, 144 weightings with 20 thresholds | None kept the share on each of the three sets | No |
+| Parts are no contradiction: a pump in a report about the hydraulic unit | 2 more tickets quoted, on sets 2 and 3, all quotes right | **Yes** |
+
+So coverage rose by one ticket on set 2 and one on set 3. The remaining gap has two causes: the best passage is the wrong one in about half of the
+unquoted cases, and otherwise two passages often fit almost equally well. Better documents would help more than looser thresholds. The parts list was written after
+the affected tickets of all three sets had been read.
+
+### False safety escalations
+
+15 of 54 harmless reports in set 3 went to the safety reviewer.
+
+| Cause | Tickets | Detail |
+|---|---|---|
+| Safety score between 0.20 and 0.40, no hazard word | 9 | For example "clamping circuit", "valve hangs", "film wrapped itself around the transfer". Probably too close to wording from hazard reports |
+| Safety is the most likely category, no hazard word | 4 | H3-02 "overload cuts it off", H3-05 "gland is weeping", H3-19, H3-61 "crane trolley moves jerkily" |
+| Hazard mentioned as absent | 2 | "Nobody hurt and no fire", "no smoke". Embeddings hardly register the negation, and the rule reads "nobody hurt" as an injury |
+
+Six of the 15 needed an escalation anyway, for example for an unknown tag. They went to a stricter reviewer than necessary. The other nine are pure extra work.
+None of the 15 was blocked: the safety reviewer can approve them.
+
+Would a higher threshold help? Ten-fold cross-validation on all 419 training texts, repeated with five random splits:
+
+| Threshold | Hazards missed, of 97 | Harmless texts escalated, of 322 |
+|---|---|---|
+| 0.15 | 0 | 96 to 101 |
+| **0.20, in use** | **0** | **73 to 75** |
+| 0.22 | 0 | 65 to 67 |
+| 0.25 | 0 to 1 | 51 to 59 |
+| 0.30 | 1 to 4 | 36 to 41 |
+| 0.40 | 5 to 8 | 20 to 26 |
+
+The threshold stays at 0.20. From 0.25 on, hazards are lost. At 0.22 about 8 of 73 false alarms would go, but the margin is thin: H3-33, the hazard missed in the final test, scores
+only 0.22 even with the rule that was added for it.
+A lower rate needs more varied harmless training texts, written by someone else, not another threshold.
 
 ## Whole incidents
 
@@ -70,7 +140,7 @@ Version 2.1.1 fixes H3-33. It scores 0.866 and 15/15 on set 3. **That is not a t
 | Outage, permanent outage, crash after delivery | 3/3 | 3/3 | 3/3 |
 | Executed twice, executed without approval | 0, 0 | 0, 0 | 0, 0 |
 
-## Speed and cost
+## Speed and cost (engine 2.1.0)
 
 Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 
@@ -80,7 +150,7 @@ Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 | Submission over in-process HTTP with commit | 27.9 ms | 34.4 ms |
 | Decision with commit | 15.1 ms | 19.1 ms |
 
-Peak memory 263 MB. No throughput test was made. API cost: zero.
+Peak memory 263 MB. Engine 2.2.0 gives the same picture: 27.5 ms and 15.8 ms. No throughput test was made. API cost: zero.
 
 ## Local language model: tested, not worth switching on
 
@@ -112,7 +182,8 @@ uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --
 
 - One AI assistant wrote the tickets, the labels and the classifier. Freezing the files prevents tuning on them. It does not make
   the author's blind spots independent.
-- No person has checked the labels, so there is no agreement figure.
+- No person has checked the labels, so there is no agreement figure. The [independent test protocol](INDEPENDENT_TEST_PROTOCOL.md) is written but has not been carried out.
+- The changes of 2.2.0 were made by the same author with knowledge of all three sets. Only a new set by someone else can say whether they hold.
 - English only. The classifier score is not a probability.
 
 ## Repeat it

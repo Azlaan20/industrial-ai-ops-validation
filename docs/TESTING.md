@@ -1,9 +1,9 @@
 # Testing
 
 ```
-uv run pytest -n auto --ignore=tests/browser --cov        # 287 tests
+uv run pytest -n auto --ignore=tests/browser --cov        # 312 tests
 uv run --group browser playwright install chromium
-uv run --group browser pytest tests/browser               # 17 tests, 8 of them for the online demo
+uv run --group browser pytest tests/browser               # 18 tests, 9 of them for the online demo
 uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios
 uv run python scripts/check_evaluation.py                 # repeats all recorded results
 uv run python scripts/export_figures.py --check           # published figures match the results
@@ -18,7 +18,7 @@ Windows and Linux, Linux browsers and containers.
 | Critical module | Branch coverage | | Critical module | Branch coverage |
 |---|---|---|---|---|
 | retrieval, guards, worker | 100 % | | database | 90 % |
-| policy | 97 % | | web | 89 % |
+| policy | 100 % | | web | 89 % |
 | claims, store | 94 % | | inference | 88 % |
 | | | | api, auth | 83 % |
 
@@ -26,6 +26,10 @@ Windows and Linux, Linux browsers and containers.
 
 Every page of the online demo was scanned with axe-core 4 in the light and the dark theme (WCAG 2.2 AA rules): no findings. An automatic scan
 finds only part of all accessibility problems.
+
+`test_approval_safety.py` tries to approve every unsafe request of the three ticket sets with six accounts and after four corrections, from outdated data, and
+past the API directly in the database. `tests/data/approval_probes.json` adds 36 unsafe and 24 harmless texts. They were written by the author of the rules. The
+first run blocked 32 of 36, and the rules were then extended, so they show that nothing gets worse and nothing more. One harmless probe is blocked by mistake.
 
 ## What happened to the starter's 46 tests
 

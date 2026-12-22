@@ -13,8 +13,8 @@ from industrial_ops.database import Database
 
 def test_migrations_run_once_and_refuse_a_newer_database(tmp_path):
     db = Database(tmp_path / "m.sqlite3")
-    assert db.pending_migrations() == ["0001_initial.sql", "0002_mock_receiver.sql"]
-    assert len(db.migrate()) == 2 and db.migrate() == [] and db.pending_migrations() == []
+    assert db.pending_migrations() == ["0001_initial.sql", "0002_mock_receiver.sql", "0003_approval_guard.sql"]
+    assert len(db.migrate()) == 3 and db.migrate() == [] and db.pending_migrations() == []
     with db.write() as c:
         c.execute("INSERT INTO schema_migrations VALUES('9999_future.sql')")
     with pytest.raises(RuntimeError, match="newer"):

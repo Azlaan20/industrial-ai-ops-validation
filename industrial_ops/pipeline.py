@@ -10,11 +10,11 @@ from .claims import Claim, claim_problem, extract_claims
 from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
 from .inference import Adapter, InferenceError
 from .knowledge_base import AssetRegister, Corpus, load_corpus
-from .policy import POLICY_VERSION, Decision, decide
+from .policy import POLICY_VERSION, Decision, approval_blockers, decide
 from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "2.1.1"
+ENGINE_VERSION = "2.2.0"
 
 NEXT_STEPS = {
     "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
@@ -94,20 +94,22 @@ class Pipeline:
             found = replace(found, category=category, confidence=1.0, ambiguous=False)
         hits = self.retriever.search(text, asset_type, found.category)
         flags = list(extra_flags)
-        if self.semantic and found.safety_score > self.semantic.safety_threshold and category is None:
+        # A corrected category removes the general suspicion, but not the check for unsafe requests.
+        suspected = self._suspected(found)
+        if suspected and category is None:
             flags.append("safety_suspected")
         base = "embeddings" if self.semantic else "rules"
         mode = base
         model_info: dict[str, Any] = {}
         model_claims: list[Claim] = []
-        first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
+        first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags), suspected)
         # Hostile text and unsupported requests never reach the model.
         if self.adapter and first.approvable:
             mode, model_info, model_claims, raised = self._run_model(text, asset_type, hits, found.category)
             flags += raised
         elif self.adapter:
             mode, model_info = f"{base}+llm_skipped", {"skipped": "blocked by policy"}
-        final = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags))
+        final = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags), suspected)
         claims: list[Claim] = []
         # Passages for the tagged equipment do not fit a report about other equipment.
         if not final.abstained and "asset_text_mismatch" not in final.flags:
@@ -127,6 +129,15 @@ class Pipeline:
             evidence=found.evidence,
             elapsed_ms=round((perf_counter() - started) * 1000, 3),
         )
+
+    def _suspected(self, found: Classification) -> bool:
+        return self.semantic is not None and found.safety_score > self.semantic.safety_threshold
+
+    def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]:
+        """What today's policy has against an approval, whatever the stored assessment says. Never asks the language model."""
+        text = normalise(text)
+        suspected = self.semantic is not None and self._suspected(self.semantic.classify(text))
+        return approval_blockers(text, asset_tag, self.register, category, suspected)
 
     def _run_model(
         self, text: str, asset_type: str | None, hits: list[Hit], category: str

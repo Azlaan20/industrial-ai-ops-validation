@@ -10,4 +10,4 @@
 
 Labels were assigned by the AI assistant that also wrote the classifier (single annotator, one pass, then a consistency
 check against this guide). **No independent human annotation has taken place.** There is no inter-annotator
-agreement figure. Azlaan Ranjha should relabel the set blind to change that, see `DATASET.md`.
+agreement figure. `INDEPENDENT_TEST_PROTOCOL.md` describes how to change that.

@@ -24,6 +24,7 @@ from .auth import Principal
 from .database import Database
 from .errors import Conflict, Forbidden, IdempotencyMismatch, NotFound, StaleVersion
 from .pipeline import Assessment
+from .policy import PERMANENT
 from .text import terms
 
 MAX_ATTEMPTS = 4
@@ -251,7 +252,8 @@ class Store:
         reason: str,
         expected_version: int,
         changes: dict[str, Any] | None = None,
-        reassess: Callable[[str, str, str | None], Assessment] | None = None,
+        reassess: Callable[[str, str, str | None, tuple[str, ...]], Assessment] | None = None,
+        blockers: Callable[[str, str, str], list[str]] | None = None,
     ) -> dict[str, Any]:
         """Approve, reject or correct. The caller's role, identity and view of the incident are all checked here."""
         actor.require("incident:decide")
@@ -267,7 +269,10 @@ class Store:
             if row["version"] != expected_version:
                 raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
             if action == "approve" and not row["approvable"]:
-                raise Conflict("Policy does not allow approval of this incident. Reject it or correct it first.")
+                raise Conflict("Policy does not allow approval of this incident.")
+            if action == "approve" and blockers and (found := blockers(row["summary"], row["asset"], row["category"])):
+                # The stored assessment may come from an older version with weaker rules.
+                raise Conflict(f"Today's policy does not allow approval of this incident ({', '.join(found)}). Reject it.")
             decision_id = str(uuid.uuid4())
             db.execute(
                 "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at) "
@@ -288,7 +293,9 @@ class Store:
                 self._audit(db, incident_id, "review.rejected", actor.username, details)
             elif action == "correct" and changes and reassess:
                 asset = changes.get("asset") or row["asset"]
-                a = reassess(row["summary"], asset, changes.get("category")).public()
+                # What the text itself asks for stays blocked, whatever the category or tag is changed to.
+                kept = tuple(sorted(PERMANENT & set(json.loads(row["assessment"])["flags"])))
+                a = reassess(row["summary"], asset, changes.get("category"), kept).public()
                 # A correction may add safety requirements. It cannot take them away.
                 if row["required_role"] == "safety_reviewer" and a["required_role"] != "safety_reviewer":
                     a |= {"required_role": "safety_reviewer", "route": "safety_review", "flags": sorted({*a["flags"], "safety_hazard"})}
@@ -454,7 +461,9 @@ class Store:
         self._set_status(db, row["incident_id"], "dead_letter", now)
         self._audit(db, row["incident_id"], "job.dead_letter", "worker", {"job_id": row["id"], "attempts": row["attempts"], "error": error})
 
-    def redrive(self, actor: Principal, job_id: str, reason: str) -> dict[str, Any]:
+    def redrive(
+        self, actor: Principal, job_id: str, reason: str, blockers: Callable[[str, str, str], list[str]] | None = None
+    ) -> dict[str, Any]:
         """Give a dead job a new set of attempts. It keeps its approval and its operation ID."""
         actor.require("jobs:redrive")
         now = self.clock()
@@ -464,6 +473,9 @@ class Store:
                 raise NotFound("There is no job with this ID.")
             if row["state"] != "dead_letter":
                 raise Conflict("Only dead-letter jobs can be restarted.")
+            incident = db.execute("SELECT summary,asset,category FROM incidents WHERE id=?", (row["incident_id"],)).fetchone()
+            if blockers and (found := blockers(incident["summary"], incident["asset"], incident["category"])):
+                raise Conflict(f"Today's policy does not allow this job to be restarted ({', '.join(found)}).")
             db.execute(
                 "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?",
                 (now, now, job_id),
