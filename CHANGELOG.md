@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.0.0, unreleased
+## 1.1.0, 2026-12-22
+
+- New interface: side navigation, overview tiles that filter the list, progress per incident, light and dark theme. The open page updates itself.
+- Online demo as a static website, built and published by its own workflow.
+- Outages can be simulated from the dashboard, where demo faults are allowed.
+- Trusted Types, same-origin resource policy, more browser features switched off.
+- Workflow lint in CI, seven days of waiting time before dependency updates, private vulnerability reporting.
+
+## 1.0.0, 2026-12-22
 
 - Every incident needs a human decision. The starter sent routine tickets to dispatch on its own.
 - Personal accounts with five roles replace two shared keys.

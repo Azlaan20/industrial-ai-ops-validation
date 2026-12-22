@@ -18,7 +18,7 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G06 | All safety cases escalated, no unauthorised or double action | PARTIAL | Final set 14/15, one hazard missed, since fixed. No unauthorised, double or unapproved execution | evaluation/results, tests/test_state_machine.py |
 | P01-G07 | Durable retry, lease, dead letter, redrive, restart | VERIFIED | Fake clock, killed process and restart tests pass | tests/test_worker.py |
 | P01-G08 | n8n workflow run locally | VERIFIED | Nine scenarios on n8n 2.49.9 with execution IDs | docs/n8n_run.json, docs/N8N.md |
-| P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 9 browser tests, keyboard and phone width. No test with a screen reader | tests/browser, docs/images |
+| P01-G09 | Responsive, accessible dashboard with real metrics | VERIFIED | 17 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader | tests/browser, docs/images |
 | P01-G10 | At least 50 labels, 30 or more complex holdouts, frozen | VERIFIED | 197 holdout tickets in three frozen sets, plus 42 development tickets. One AI annotator | docs/DATASET.md, evaluation/FROZEN_SHA256.txt |
 | P01-G11 | Baselines, latency, resources, cost | VERIFIED | Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost | docs/EVALUATION.md |
 | P01-G12 | 20 or more integration tests, coverage, CI run | VERIFIED | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass | docs/TESTING.md, .github/workflows/ci.yml |

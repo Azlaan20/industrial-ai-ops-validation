@@ -1,5 +1,7 @@
 "use strict";
 // All server text is inserted with textContent. Nothing is written to browser storage.
+// The online demo sets window.demo to answer requests in the browser, see demo/demo.js.
+const demo = window.demo;
 const $ = (id) => document.getElementById(id);
 const state = { me: null, ref: null, offset: 0, limit: 15, open: null, view: null };
 
@@ -10,7 +12,7 @@ const LABELS = {
   delivered: "Delivered (mock)", approve: "Approved", reject: "Rejected", correct: "Corrected",
 };
 const label = (v) => LABELS[v] || String(v).replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-const when = (v) => (v ? new Date(v).toLocaleString() : "Not set");
+const when = (v) => (v ? new Date(v).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not set");
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -22,16 +24,24 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined).map((c) => (c instanceof Node ? c : String(c))));
   return node;
 }
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `#i-${name}`);
+  svg.append(use); return svg;
+}
 const tag = (v) => el("span", { class: `tag ${v}` }, label(v));
 
+let noticeTimer;
 function notice(text, problem = false) {
+  clearTimeout(noticeTimer);
+  if (text && !problem) noticeTimer = setTimeout(() => $("notice").replaceChildren(), 9000);
   $("notice").replaceChildren(...(text ? [el("p", problem ? { class: "problem" } : {}, text)] : []));
 }
 
 async function api(path, method = "GET", body, headers = {}) {
   let response;
   try {
-    response = await fetch(`/api/v1${path}`, {
+    response = await (demo?.fetch || fetch)(`/api/v1${path}`, {
       method, credentials: "same-origin",
       headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(state.me?.csrf ? { "X-CSRF-Token": state.me.csrf } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
@@ -68,9 +78,9 @@ function show(view) {
 }
 
 function signedOut() {
-  state.me = null; state.open = null;
+  state.me = null; state.open = null; state.seen = null; $("filters").reset();
   $("who").hidden = $("nav").hidden = true;
-  for (const id of ["list", "detail", "jobs", "audit", "metrics"]) $(id).replaceChildren();
+  for (const id of ["tiles", "list", "detail", "jobs", "audit", "metrics"]) $(id).replaceChildren();
   show("signin");
 }
 
@@ -81,9 +91,10 @@ async function signedIn(me) {
   $("mode").textContent = `${state.ref.embedding_model ? "Embedding model + rules" : "Keyword rules only"}, ${state.ref.llm ? "local LLM on" : "local LLM off"}`;
   $("assets").replaceChildren(...Object.entries(state.ref.assets).map(([t, type]) => el("option", { value: t }, label(type))));
   $("nav").replaceChildren(...VIEWS.filter(([, , p]) => can(p)).map(([v, text]) => {
-    const b = el("button", { type: "button", onclick: () => show(v) }, text); b.dataset.view = v; return b;
+    const b = el("button", { type: "button", onclick: () => show(v) }, text); b.prepend(icon(v)); b.dataset.view = v; return b;
   }));
   $("who").hidden = $("nav").hidden = false;
+  $("fault").hidden = !(state.ref.demo_faults && can("faults:set"));
   $("detail").replaceChildren(el("p", { class: "empty" }, "Select an incident to see its assessment."));
   show("incidents");
 }
@@ -99,7 +110,11 @@ async function loadIncidents() {
   for (const key of ["q", "status", "route", "category", "severity"]) if ($(`f-${key}`).value) params.set(key, $(`f-${key}`).value);
   $("list").setAttribute("aria-busy", "true");
   let data;
-  try { data = await api(`/incidents?${params}`); } finally { $("list").removeAttribute("aria-busy"); }
+  try { [data] = await Promise.all([api(`/incidents?${params}`), loadTiles()]); } finally { $("list").removeAttribute("aria-busy"); }
+  const seen = JSON.stringify([data, state.open]);
+  if (seen === state.seen) return;
+  state.seen = seen;
+  const focused = document.activeElement?.closest("#list button")?.dataset.id;
   $("total").textContent = `(${data.total})`;
   $("list").replaceChildren(...data.items.map((i) => {
     const b = el("button", { type: "button", onclick: guarded(() => openIncident(i.id, true)) },
@@ -113,9 +128,26 @@ async function loadIncidents() {
     const filtered = [...params.keys()].length > 2;
     $("list").append(el("li", { class: "empty" }, filtered ? "No incident matches these filters." : "No incidents yet."));
   }
+  if (focused) [...$("list").querySelectorAll("button")].find((b) => b.dataset.id === focused)?.focus();
   $("prev").disabled = state.offset === 0;
   $("next").disabled = state.offset + state.limit >= data.total;
   $("page").textContent = data.total ? `${state.offset + 1} to ${Math.min(state.offset + state.limit, data.total)}` : "";
+}
+
+const TILES = [["status", "pending_review"], ["route", "safety_review"], ["status", "mock_dispatched"], ["status", "dead_letter"]];
+async function loadTiles() {
+  if (!can("metrics:read")) return;
+  const m = await api("/metrics");
+  const focused = document.activeElement?.closest(".tile")?.dataset.value;
+  $("tiles").replaceChildren(...TILES.map(([field, value]) => {
+    const on = $(`f-${field}`).value === value;
+    const b = el("button", { type: "button", class: `tile ${value}`, "aria-pressed": on, onclick: () => {
+      $(`f-${field}`).value = on ? "" : value; state.offset = 0; guarded(loadIncidents)();
+    } }, el("b", {}, m[`by_${field}`][value] || 0), " ", el("span", {}, label(value)));
+    b.dataset.value = value;
+    return b;
+  }));
+  if (focused) [...$("tiles").children].find((b) => b.dataset.value === focused)?.focus();
 }
 
 const MODE_TEXT = {
@@ -128,19 +160,33 @@ function modeText(mode) {
 }
 const pairs = (items) => el("dl", {}, ...items.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
 
+// Where the incident stands: reported, assessed, decided, dispatched.
+function progress(i) {
+  const decision = i.decisions.filter((d) => d.action !== "correct").at(-1);
+  const step = (cls, title, text) => el("li", { class: cls }, el("span", { class: "dot" }, cls === "done" ? icon("check") : cls === "stop" ? icon("cross") : null), el("b", {}, title), el("span", {}, text));
+  const dispatch = {
+    mock_dispatched: ["done", "Delivered (mock)"], dead_letter: ["stop", "Failed, attempts used up"],
+    approved_for_mock_dispatch: ["now", i.job?.attempts ? `Attempt ${i.job.attempts} of ${i.job.max_attempts}` : "Waiting for the worker"], rejected: ["", "Not needed"],
+  }[i.status] || ["", "Needs an approval"];
+  return el("ol", { class: "steps", "aria-label": "Progress" }, step("done", "Reported", when(i.created_at)), step("done", "Assessed", label(i.route)),
+    decision ? step(decision.action === "reject" ? "stop" : "done", "Decision", `${label(decision.action)} by ${decision.actor}`) : step("now", "Decision", i.required_role === "safety_reviewer" ? "Safety reviewer" : "Reviewer"),
+    step(dispatch[0], "Dispatch", dispatch[1]));
+}
+
 async function openIncident(id, focus = false) {
   $("detail").setAttribute("aria-busy", "true");
   let i, history;
   try {
     [i, history] = await Promise.all([api(`/incidents/${id}`), can("audit:read") ? api(`/incidents/${id}/audit`) : null]);
   } finally { $("detail").removeAttribute("aria-busy"); }
-  state.open = id;
+  state.open = id; state.job = i.job && `${i.job.state} ${i.job.attempts}`; state.watch = i.status === "approved_for_mock_dispatch";
   for (const b of $("list").querySelectorAll("button")) b.dataset.id === id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
   const a = i.assessment, redacted = Boolean(i.redacted_at);
   const parts = [
-    el("h2", {}, i.asset, " ", el("span", { class: "count" }, a.asset_type ? label(a.asset_type) : "")),
+    el("h2", {}, el("span", { class: "tagline" }, i.asset), " ", el("span", { class: "count" }, a.asset_type ? label(a.asset_type) : "")),
     el("p", { class: "report" }, i.summary),
     el("div", { class: "tags" }, tag(i.status), tag(i.route), el("span", { class: `tag ${i.severity}` }, `Severity: ${i.severity}`), tag(i.category)),
+    progress(i),
   ];
   if (i.duplicate_of) parts.push(el("p", {}, "This looks like an earlier report. ", el("button", { type: "button", class: "quiet", onclick: guarded(() => openIncident(i.duplicate_of, true)) }, "Open earlier report")));
   if (!redacted) {
@@ -176,16 +222,16 @@ async function openIncident(id, focus = false) {
 }
 
 function reviewPart(i) {
-  if (!can("incident:decide")) return el("p", { class: "hint" }, "A reviewer has to decide on this incident.");
+  if (!can("incident:decide")) return el("div", { class: "review" }, el("p", {}, "A reviewer has to decide on this incident."));
   if (!i.you_can_decide) {
-    return el("p", { class: "hint" }, i.required_role === "safety_reviewer" ? "Only a safety reviewer can decide on this incident." : "You cannot decide on this incident.");
+    return el("div", { class: "review" }, el("p", {}, i.required_role === "safety_reviewer" ? "Only a safety reviewer can decide on this incident." : "You cannot decide on this incident."));
   }
   const button = (action, text, cls, disabled) => {
     const b = el("button", { type: "button", class: cls, onclick: () => openDecision(i, action, text) }, text);
     b.disabled = Boolean(disabled); return b;
   };
-  return el("div", {}, el("div", { class: "actions" }, button("approve", "Approve mock dispatch", "", !i.approvable), button("correct", "Correct", "quiet"), button("reject", "Reject", "danger")),
-    i.approvable ? null : el("p", { class: "hint" }, "Policy does not allow approval. Reject the incident, or correct it if the category or tag is wrong."));
+  return el("div", { class: "review" }, el("div", { class: "actions" }, button("approve", "Approve mock dispatch", "", !i.approvable), button("correct", "Correct", "quiet"), button("reject", "Reject", "danger")),
+    i.approvable ? null : el("p", {}, "Policy does not allow approval. Reject the incident, or correct it if the category or tag is wrong."));
 }
 
 function openDecision(i, action, text) {
@@ -251,21 +297,49 @@ async function loadAudit() {
 
 async function loadMetrics() {
   const m = await api("/metrics");
-  const group = (title, counts, total) => el("div", { class: "card" }, el("h2", {}, title), ...(Object.keys(counts).length ? Object.entries(counts).map(([k, v]) =>
-    el("div", { class: "meter" }, el("span", {}, title === "Assessment method" ? modeText(k) : label(k)), el("span", {}, v), el("progress", { max: total || 1, value: v, "aria-label": `${label(k)}: ${v} of ${total}` })))
+  const group = (title, counts, total) => el("div", { class: "card" }, el("h3", {}, title), ...(Object.keys(counts).length ? Object.entries(counts).map(([k, v]) =>
+    el("div", { class: `meter ${k}` }, el("span", {}, title === "Assessment method" ? modeText(k) : label(k)), el("span", {}, v), el("progress", { max: total || 1, value: v, "aria-label": `${label(k)}: ${v} of ${total}` })))
     : [el("p", { class: "empty" }, "No data yet.")]));
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   $("metrics").replaceChildren(
-    el("p", { class: "hint" }, `Counted from the local database at ${when(m.generated_at)}. Accuracy figures are in EVALUATION.md and are not live values.`),
+    el("p", { class: "hint" }, `Counted from ${demo ? "the demo data in this page" : "the local database"} at ${when(m.generated_at)}. Accuracy figures are in EVALUATION.md and are not live values.`),
+    el("div", { class: "tiles" }, ...[[m.incidents, "Incidents"], [m.assessment_ms.median === null ? "None" : `${m.assessment_ms.median.toFixed(0)} ms`, "Median assessment time"],
+      [m.mock_executions, "Mock executions"], [m.repeat_deliveries_refused, "Repeat deliveries refused"]].map(([v, t]) => el("div", { class: "tile" }, el("b", {}, v), el("span", {}, t)))),
     el("div", { class: "grid" },
       group("Status", m.by_status, m.incidents), group("Review route", m.by_route, m.incidents), group("Severity", m.by_severity, m.incidents),
       group("Category", m.by_category, m.incidents), group("Dispatch jobs", m.jobs, sum(m.jobs)), group("Assessment method", m.by_mode, m.incidents),
-      el("div", { class: "card" }, el("h2", {}, "Operations"), pairs([["Incidents", m.incidents], ["Mock executions", m.mock_executions], ["Repeat deliveries refused", m.repeat_deliveries_refused],
-        ["Possible duplicates", m.flagged_duplicates], ["Median time to decision", m.median_seconds_to_decision === null ? "No decisions yet" : `${m.median_seconds_to_decision.toFixed(1)} s`],
-        ["Median assessment time", m.assessment_ms.median === null ? "No data yet" : `${m.assessment_ms.median.toFixed(1)} ms`], ["Slowest assessment", m.assessment_ms.slowest === null ? "No data yet" : `${m.assessment_ms.slowest.toFixed(1)} ms`]]))));
+      el("div", { class: "card" }, el("h3", {}, "Operations"), pairs([["Possible duplicates", m.flagged_duplicates], ["Median time to decision", m.median_seconds_to_decision === null ? "No decisions yet" : `${m.median_seconds_to_decision.toFixed(1)} s`],
+        ["Slowest assessment", m.assessment_ms.slowest === null ? "No data yet" : `${m.assessment_ms.slowest.toFixed(1)} ms`]]))));
 }
 
+// Keep the open page current. A decision form or a reviewer's open incident is never replaced under their hands.
+let refreshing = false;
+async function refresh() {
+  if (refreshing || !state.me || document.hidden || $("decide").open) return;
+  refreshing = true;
+  try {
+    if (state.view === "incidents") {
+      await loadIncidents();
+      if (state.watch && state.open) {
+        const i = await api(`/incidents/${state.open}`);
+        if (state.view === "incidents" && i.id === state.open && `${i.job?.state} ${i.job?.attempts}` !== state.job) await openIncident(i.id);
+      }
+    } else if (state.view === "jobs" && !$("jobs").contains(document.activeElement)) await loadJobs();
+  } catch { /* the next manual action reports the problem */ } finally { refreshing = false; }
+}
+setInterval(refresh, 4000);
+
 // Start
+
+const dark = matchMedia("(prefers-color-scheme: dark)");
+$("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = (root.dataset.theme || (dark.matches ? "dark" : "light")) === "dark" ? "light" : "dark";
+});
+$("outage").addEventListener("click", guarded(async () => {
+  await api("/demo/fault", "PUT", { mode: "fail", count: 4 });
+  notice("The next four deliveries will fail. Approve an incident as a reviewer to watch it.");
+}));
 
 options("f-status", "Any status", ["pending_review", "approved_for_mock_dispatch", "mock_dispatched", "rejected", "dead_letter"]);
 options("f-route", "Any review", ["routine_review", "escalated_review", "safety_review"]);
@@ -300,6 +374,7 @@ $("report").addEventListener("submit", guarded(async (event) => {
 }));
 
 (async () => {
+  if (demo) { show("signin"); return demo.start({ $, el, signedIn, guarded }); }
   try { const me = await fetch("/api/v1/session", { credentials: "same-origin" }); if (me.ok) return await signedIn(await me.json()); } catch { /* the sign-in form handles this */ }
   show("signin");
 })();

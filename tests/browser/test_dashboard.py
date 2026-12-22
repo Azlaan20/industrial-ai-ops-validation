@@ -94,6 +94,7 @@ def open_as(service, chromium):
 def shot(page, name):
     if os.environ.get("SCREENSHOTS"):
         page.evaluate("document.activeElement.blur()")
+        page.evaluate("scrollTo(0, 0)")
         page.screenshot(path=ROOT / "docs" / "images" / f"{name}.png", full_page=True)
 
 

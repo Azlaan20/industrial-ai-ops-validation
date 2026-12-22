@@ -1,6 +1,6 @@
 # Three-minute walkthrough
 
-Start with `uv run python -m industrial_ops.cli demo`. Passwords: `.local/credentials.json`.
+No installation: use the [online demo](https://azlaan20.github.io/industrial-ai-ops-validation/). Otherwise start with `uv run python -m industrial_ops.cli demo`. Passwords: `.local/credentials.json`.
 
 **0:00, the problem.** Sign in as `operator`. *Reports arrive as free text. Someone has to work out what each one is about, what the manual
 says and who must decide.* **Report** a leak: tag `PUMP-102`, "Pump mechanical seal has a persistent leak since the morning shift".
@@ -18,7 +18,7 @@ that, because the policy is ordinary code.*
 
 ![Request that cannot be approved](images/blocked-request.png)
 
-**2:00, failure.** Show the [n8n run](n8n_run.json): an outage, a retry, a repeated request. *One approval leads to one execution at most.*
+**2:00, failure.** As `admin`, open **Jobs** and choose **Simulate an outage**, then approve an incident as `reviewer` and watch the retries. Or show the [n8n run](n8n_run.json): an outage, a retry, a repeated request. *One approval leads to one execution at most.*
 
 **2:30, honesty.** Open the [evaluation](EVALUATION.md). *Two gates were missed. One hazard slipped through: a missing blanking plate
 next to live terminals. I fixed it and kept the original score. The starter scored 0.93 on its own tickets and 0.32 on new ones. That is why new test sets matter.*

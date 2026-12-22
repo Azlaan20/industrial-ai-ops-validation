@@ -341,6 +341,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             "engine_version": ENGINE_VERSION,
             "embedding_model": MODEL_ID if engine.semantic else None,
             "llm": engine.adapter.name if engine.adapter else None,
+            "demo_faults": settings.demo_faults,
         }
 
     @app.get("/api/v1/documents", tags=["reference"])

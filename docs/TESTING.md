@@ -3,10 +3,12 @@
 ```
 uv run pytest -n auto --ignore=tests/browser --cov        # 287 tests
 uv run --group browser playwright install chromium
-uv run --group browser pytest tests/browser               # 9 tests
+uv run --group browser pytest tests/browser               # 17 tests, 8 of them for the online demo
 uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios
 uv run python scripts/check_evaluation.py                 # repeats all recorded results
 uv run python scripts/export_figures.py --check           # published figures match the results
+uv run python scripts/build_demo.py data --check          # online demo shows what the engine calculates
+uv run zizmor --offline .github                           # workflow security lint
 ```
 
 Results of 2026-12-22: all pass on Windows 11 (Python 3.11). Unit, integration, n8n and evaluation runs also pass on Ubuntu 22.04
@@ -21,6 +23,9 @@ Windows and Linux, Linux browsers and containers.
 | | | | api, auth | 83 % |
 
 `scripts/check_coverage.py` fails below 80 %. The embedding tests skip themselves when the model is not installed.
+
+Every page of the online demo was scanned with axe-core 4 in the light and the dark theme (WCAG 2.2 AA rules): no findings. An automatic scan
+finds only part of all accessibility problems.
 
 ## What happened to the starter's 46 tests
 
