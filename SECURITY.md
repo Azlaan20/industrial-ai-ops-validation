@@ -30,5 +30,8 @@ provider and a review. To report a problem, open an issue that asks for contact 
 - n8n is pinned, but its own dependencies were not audited here.
 - Injection detection is a phrase list and can be evaded. The protection is that text has no power, not that it is recognised.
 
+CodeQL reports one finding, "clear-text storage of sensitive information", for the session cookie in `api.py`. It is a false positive: a
+session cookie has to carry its token. The token is random, expires, is not readable by scripts, and only its SHA-256 is stored.
+
 Checked on 2026-12-22: pip-audit found no known vulnerabilities in the locked packages. Gitleaks found no secrets in the whole
 history, apart from three published file hashes that `.gitleaks.toml` lists.

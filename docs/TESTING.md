@@ -11,7 +11,7 @@ uv run python scripts/export_figures.py --check           # published figures ma
 
 Results of 2026-12-22: all pass on Windows 11 (Python 3.11). Unit, integration, n8n and evaluation runs also pass on Ubuntu 22.04
 (Python 3.12). CI passes on GitHub as well: Python 3.11 and 3.13 on
-Windows and Linux, Linux browsers, containers and CodeQL.
+Windows and Linux, Linux browsers and containers.
 
 | Critical module | Branch coverage | | Critical module | Branch coverage |
 |---|---|---|---|---|

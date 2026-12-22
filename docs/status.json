@@ -99,7 +99,7 @@
    "id": "P01-G13",
    "requirement": "Threat model, least privilege, supply chain",
    "status": "PARTIAL",
-   "result": "pip-audit and gitleaks clean, CodeQL analysis runs in CI. No independent security review",
+   "result": "pip-audit and gitleaks clean, one CodeQL finding explained as a false positive. No independent security review",
    "evidence": "SECURITY.md"
   },
   {
@@ -113,7 +113,7 @@
    "id": "P01-G15",
    "requirement": "GitHub repository, pull request, CI",
    "status": "PARTIAL",
-   "result": "Public repository, CI and CodeQL pass on the phase branch. Pull request still to be opened",
+   "result": "Public repository and pull request 1. CI passes. CodeQL has one finding, explained in SECURITY.md",
    "evidence": ".github/workflows"
   },
   {

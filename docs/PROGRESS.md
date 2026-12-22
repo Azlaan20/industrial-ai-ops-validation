@@ -11,14 +11,14 @@
 | | Linux run, clean Windows clone. Line ending fault found and fixed | `d265ff1` |
 | | Real local language model scored: worse than without, stays off | `holdout_3_llm.json` |
 | | Containers, CI, documentation, status | [STATUS.md](STATUS.md) |
-| | Published on GitHub, all CI and CodeQL jobs pass | [workflows](../.github/workflows) |
+| | Published on GitHub, all CI jobs pass, one CodeQL finding explained in SECURITY.md | [workflows](../.github/workflows) |
 
 Commit messages and author emails were cleaned up before the pull request. Dates stayed the same, the hashes changed, so two commit
 messages still name old ones.
 
 ## Open
 
-- Pull request from `phase1/implementation` to `main`.
+- Merge of pull request 1.
 - Human review of code and labels.
 
 Paid services used: none.
