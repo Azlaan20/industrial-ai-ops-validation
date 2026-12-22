@@ -1,7 +1,8 @@
 # Security
 
 A local demonstration, not a production service. It listens on 127.0.0.1. Do not put it on a network without TLS, a real identity
-provider and a review. To report a problem, open an issue that asks for contact and leave the details out.
+provider and a review. To report a problem, use
+[private vulnerability reporting](https://github.com/Azlaan20/industrial-ai-ops-validation/security/advisories/new).
 
 ## Threats and controls
 
@@ -11,7 +12,8 @@ provider and a review. To report a problem, open an issue that asks for contact 
 | Approving one's own report, or approving twice | Four-eyes rule, version check, one transaction | `test_state_machine.py` |
 | Stolen database | scrypt for passwords, SHA-256 for tokens and sessions | `test_secrets_are_stored_only_as_hashes` |
 | Cross-site requests, DNS rebinding | CSRF token, Origin check, SameSite=Strict, Host allowlist | `test_auth.py`, `test_api.py` |
-| Script in a report | Text nodes only, strict Content-Security-Policy | `test_api.py`, browser suite |
+| Script in a report | Text nodes only, strict Content-Security-Policy, Trusted Types without any policy | `test_api.py`, browser suite |
+| Clickjacking, cross-origin reads | No framing, same-origin opener and resource policy, unused browser features switched off | `test_api.py` |
 | Instructions hidden in a report or manual | Text never becomes an instruction. Suspicious text cannot be approved | `test_policy.py`, `test_knowledge.py` |
 | Changed knowledge file | SHA-256 per document, checked at start | `test_knowledge.py` |
 | Changed model file | Pinned revision and SHA-256 | `test_semantic.py` |
@@ -21,6 +23,13 @@ provider and a review. To report a problem, open an issue that asks for contact 
 | Model calls leaving the machine | Loopback addresses only, no redirects, size limit | `test_inference.py` |
 | n8n overreach | Its account cannot decide. The workflow holds no secret values | `test_n8n_workflow.py` |
 | Vulnerable dependency, leaked secret | Hash-locked packages, pip-audit, CodeQL, gitleaks, pinned actions and images | CI |
+| Manipulated build | Protected `main`: pull request and all checks required, no force push. Read-only tokens, workflows linted with zizmor | CI, repository rules |
+
+## Online demo
+
+The [online demo](https://azlaan20.github.io/industrial-ai-ops-validation/) is a set of static files. It has no server, login, cookie or
+storage, and a content policy keeps the page from contacting any other host. Its role picker is part of the demonstration and protects
+nothing. The controls above belong to the installed application.
 
 ## Known limits
 

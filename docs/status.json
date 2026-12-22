@@ -71,7 +71,7 @@
    "id": "P01-G09",
    "requirement": "Responsive, accessible dashboard with real metrics",
    "status": "VERIFIED",
-   "result": "9 browser tests, keyboard and phone width. No test with a screen reader",
+   "result": "17 browser tests, keyboard, phone width, light and dark theme, no axe-core findings. No test with a screen reader",
    "evidence": "tests/browser, docs/images"
   },
   {

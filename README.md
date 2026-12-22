@@ -1,5 +1,11 @@
 # Industrial AI Operations and Validation
 
+[![CI](https://github.com/Azlaan20/industrial-ai-ops-validation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Azlaan20/industrial-ai-ops-validation/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Azlaan20/industrial-ai-ops-validation/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Azlaan20/industrial-ai-ops-validation/actions/workflows/codeql.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-0b5f74)](LICENSE)
+
+**[Open the online demo](https://azlaan20.github.io/industrial-ai-ops-validation/)**, no installation or account needed.
+
 Someone on a shop floor reports a problem. This system sorts the report, finds the document passages that apply, quotes
 them, and routes it to a person. Nothing moves until that person decides. Approved work goes to a **simulated**
 dispatcher with retries, dead letters and a tamper-evident audit trail.
@@ -8,6 +14,13 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 
 > **Scope.** A local demonstration on synthetic data. It connects to no plant, sends no messages and must not be used for
 > safety decisions. Two of its own accuracy gates were missed, see below.
+
+## Try it online
+
+The [demo](https://azlaan20.github.io/industrial-ai-ops-validation/) runs entirely in your browser. Pick a role and approve a report, try to approve a
+request to bypass a light curtain, tamper with the audit log, or simulate an outage. Its assessments were calculated beforehand by the
+real engine and CI checks that they still match. Review, retries and the audit chain are re-implemented in [demo.js](demo/demo.js), so for the
+real service, your own texts and the API, install it.
 
 ## Run it
 
@@ -61,7 +74,7 @@ On the test laptop an assessment takes 14 ms (median) and a whole submission 28 
 
 ## Tested
 
-287 unit and integration tests, 9 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+287 unit and integration tests, 17 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more

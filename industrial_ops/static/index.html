@@ -4,30 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Industrial AI Operations</title>
+<meta name="description" content="Incident reports sorted, evidence quoted, people decide. A demonstration on synthetic data.">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-incidents" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-jobs" viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol>
+  <symbol id="i-audit" viewBox="0 0 24 24"><path d="M9.5 14.5l5-5M8 11l-2.5 2.5a3.5 3.5 0 0 0 5 5L13 16M16 13l2.5-2.5a3.5 3.5 0 0 0-5-5L11 8"/></symbol>
+  <symbol id="i-metrics" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" class="solid"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
 <a class="skip" href="#main">Skip to content</a>
-<header class="bar">
-  <div class="brand"><h1>Industrial AI Operations</h1><p>Synthetic demo. No real equipment is connected.</p></div>
-  <div class="who" id="who" hidden><span id="mode" class="tag"></span><span id="user"></span><button id="signout" class="quiet">Sign out</button></div>
+
+<header class="side">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 18h6l3-9 5 15 3-6h9"/></svg>
+    <div><h1>Industrial AI Operations</h1><p>Synthetic demo. No real equipment is connected.</p></div>
+  </div>
+  <nav id="nav" aria-label="Sections" hidden></nav>
+  <div class="foot">
+    <button id="theme" type="button" class="ghost"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg><span>Switch theme</span></button>
+    <div class="who" id="who" hidden><span id="user"></span><span id="mode"></span><button id="signout" type="button" class="ghost">Sign out</button></div>
+  </div>
 </header>
-<nav id="nav" aria-label="Sections" hidden></nav>
+
 <div id="notice" role="status" aria-live="polite"></div>
 <main id="main" tabindex="-1">
-  <section id="view-signin" class="card narrow">
-    <h2>Sign in</h2>
-    <form id="signin">
-      <label for="username">User name</label><input id="username" autocomplete="username" required maxlength="64">
-      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="256">
-      <button type="submit">Sign in</button>
-    </form>
-    <p class="hint">Local users and passwords are in <code>.local/credentials.json</code> on this machine.</p>
+  <section id="view-signin" class="welcome">
+    <div class="pitch">
+      <h2>Reports sorted. Evidence quoted. People decide.</h2>
+      <p>Every incident report is matched with the passages that apply. Fixed rules choose who has to look at it. Nothing is dispatched until that person approves.</p>
+      <ol class="flow" aria-label="How a report moves"><li>Report</li><li>Evidence</li><li>Policy</li><li>Person</li><li>Mock dispatch</li></ol>
+    </div>
+    <div id="signin-card" class="card">
+      <h2>Sign in</h2>
+      <form id="signin">
+        <label for="username">User name</label><input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required maxlength="256">
+        <button type="submit">Sign in</button>
+      </form>
+      <p class="hint">Local users and passwords are in <code>.local/credentials.json</code> on this machine.</p>
+    </div>
   </section>
 
   <section id="view-incidents" hidden>
+    <div id="tiles" class="tiles" role="group" aria-label="Overview, select one to filter"></div>
     <div class="split">
       <div class="card">
         <h2>Incidents <span id="total" class="count"></span></h2>
@@ -39,7 +66,7 @@
           <div><label for="f-severity">Severity</label><select id="f-severity"></select></div>
         </form>
         <ul id="list" class="list"></ul>
-        <div class="row"><button id="prev" class="quiet">Newer</button><span id="page" class="hint"></span><button id="next" class="quiet">Older</button></div>
+        <div class="row"><button id="prev" type="button" class="quiet">Newer</button><span id="page" class="hint"></span><button id="next" type="button" class="quiet">Older</button></div>
       </div>
       <article id="detail" class="card" aria-label="Incident detail" tabindex="-1"><p class="empty">Select an incident to see its assessment.</p></article>
     </div>
@@ -55,9 +82,14 @@
     </form>
   </section>
 
-  <section id="view-jobs" class="card" hidden><h2>Mock dispatch jobs</h2><p class="hint">A job exists only for an approved incident. Delivery writes a record in the local database and does nothing else.</p><div id="jobs"></div></section>
-  <section id="view-audit" class="card" hidden><h2>Audit log</h2><p id="chain" class="hint"></p><div id="audit"></div></section>
-  <section id="view-metrics" hidden><div id="metrics"></div></section>
+  <section id="view-jobs" class="card" hidden>
+    <h2>Mock dispatch jobs</h2>
+    <p class="hint">A job exists only for an approved incident. Delivery writes a record in the local database and does nothing else.</p>
+    <div id="fault" class="actions" hidden><button id="outage" type="button" class="quiet">Simulate an outage</button><span class="hint">The next four deliveries fail, so the retries and the dead letter become visible.</span></div>
+    <div id="jobs"></div>
+  </section>
+  <section id="view-audit" class="card" hidden><h2>Audit log</h2><p id="chain" class="chain"></p><div id="audit"></div></section>
+  <section id="view-metrics" hidden><h2>Metrics</h2><div id="metrics"></div></section>
 </main>
 
 <dialog id="decide" aria-labelledby="decide-title">

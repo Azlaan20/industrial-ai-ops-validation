@@ -1,5 +1,19 @@
 version: 2
 updates:
-  - { package-ecosystem: uv, directory: /, schedule: { interval: monthly }, groups: { python: { patterns: ["*"] } } }
-  - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly }, groups: { actions: { patterns: ["*"] } } }
-  - { package-ecosystem: docker, directory: /, schedule: { interval: monthly } }
+  - package-ecosystem: uv
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { python: { patterns: ["*"] } }
+    ignore:
+      # 1.0 changed the API that embeddings.py uses.
+      - { dependency-name: tokenizers, update-types: ["version-update:semver-major"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }

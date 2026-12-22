@@ -124,6 +124,8 @@ def test_security_headers_and_request_id(plant):
     assert r.status_code == 200 and "Industrial AI Operations" in r.text
     assert "script-src 'self'" in r.headers["content-security-policy"] and "unsafe" not in r.headers["content-security-policy"]
     assert r.headers["x-frame-options"] == "DENY" and len(r.headers["x-request-id"]) == 32
+    assert "require-trusted-types-for 'script'" in r.headers["content-security-policy"]
+    assert r.headers["cross-origin-resource-policy"] == r.headers["cross-origin-opener-policy"] == "same-origin"
     assert "<script>" not in r.text and " style=" not in r.text
 
 

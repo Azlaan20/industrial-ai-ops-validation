@@ -1,6 +1,6 @@
 [project]
 name = "industrial-ai-ops-validation"
-version = "1.0.0"
+version = "1.1.0"
 description = "Synthetic industrial incident workflow with cited assessments, human approval and mock dispatch"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "pytest-cov>=6", "pytest-xdist>=3", "ruff>=0.8", "mypy>=1.13", "pip-audit>=2.7"]
+dev = ["pytest>=8,<10", "pytest-cov>=6", "pytest-xdist>=3", "ruff>=0.8", "mypy>=1.13", "pip-audit>=2.7", "zizmor>=1.33"]
 browser = ["playwright>=1.49"]
 
 [build-system]
