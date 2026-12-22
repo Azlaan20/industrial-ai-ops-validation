@@ -189,7 +189,7 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
 def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: Any = None) -> tuple[dict[str, Any], dict[str, Any]]:
     tickets = load_tickets(path)
     scoring_pass: list[float] = []
-    pipeline = Pipeline(adapter=adapter, embedder=embedder)
+    pipeline = Pipeline(adapter=adapter, embedder=embedder, restrict=False)
     manuals = [{"id": c.chunk_id, "title": c.title, "section": c.section, "text": c.text} for c in pipeline.corpus.chunks]
     gold = [t["label"] for t in tickets]
     kind = {t["id"]: pipeline.register.type_of(t["asset"]) if t["asset"] else None for t in tickets}

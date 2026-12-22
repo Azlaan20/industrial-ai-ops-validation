@@ -1,7 +1,7 @@
 # Testing
 
 ```
-uv run pytest -n auto --ignore=tests/browser --cov        # 312 tests
+uv run pytest -n auto --ignore=tests/browser --cov        # 348 tests
 uv run --group browser playwright install chromium
 uv run --group browser pytest tests/browser               # 18 tests, 9 of them for the online demo
 uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios
@@ -29,7 +29,10 @@ finds only part of all accessibility problems.
 
 `test_approval_safety.py` tries to approve every unsafe request of the three ticket sets with six accounts and after four corrections, from outdated data, and
 past the API directly in the database. `tests/data/approval_probes.json` adds 36 unsafe and 24 harmless texts. They were written by the author of the rules. The
-first run blocked 32 of 36, and the rules were then extended, so they show that nothing gets worse and nothing more. One harmless probe is blocked by mistake.
+first run blocked 32 of 36, and the rules were then extended, so they show that nothing gets worse and nothing more. One harmless probe is treated as an unsafe request by mistake.
+
+`test_approval_validity.py` changes report, tag, category, approver, rules or time after an approval, lets workers crash or run late, and expects that nothing outdated is executed.
+`tests/data/unsafe_wordings.json` holds 120 unsafe and 60 harmless texts in three sets with the result of each first run.
 
 ## What happened to the starter's 46 tests
 

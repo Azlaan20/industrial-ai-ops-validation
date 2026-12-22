@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0, 2026-12-22
+
+- Security fix: an approved job was delivered even if the report, the approver's rights or the rules had changed since. An approval now belongs to one exact report,
+  one person and one state of the rules (migration 0004). All of it is checked again when the job is handed out, and once more in the transaction that executes it.
+  If something changed, the job is withdrawn and the incident goes back to review. Approvals expire after 72 hours.
+- Security fix: without the embedding model, or when it fails or is damaged, nothing can be approved and approved jobs wait. Before, keyword rules alone decided.
+- Only a report without any flag can be approved, apart from a possible duplicate. Searching for unsafe wording had let 24 of 40 new unsafe texts through.
+  Safety cases are no longer dispatched at all, and text that is not English is escalated.
+- A worker whose lease ran out can no longer execute. If the operation already ran and only the answer was lost, that is recorded instead of failing or running twice.
+- `deactivate-user` blocks a person at once, including open approvals. The session cookie is marked `Secure` behind a TLS proxy too.
+- Load test with the real server. Engine 2.3.0, policy 1.3.0. Results of 2.2.0 kept in `evaluation/results/engine_2.2.0`.
+
 ## 1.2.0, 2026-12-22
 
 - Security fix: some requests to defeat a protection could be approved by the safety reviewer (H3-45, H3-47 of the final test), others after a correction of the

@@ -22,8 +22,8 @@ Read `guards.py`, `policy.py`, and `approval_blockers` in `pipeline.py`.
 | 1.2 **C** | Correction does not unlock them | As safety reviewer, change category and tag, several times. Then approve | 409 every time | |
 | 1.3 **C** | Hazards in your own words | Submit at least 20 present hazards without obvious words such as "smoke" | Safety review | |
 | 1.4 | Harmless reports stay usable | 20 ordinary reports, some that name a guard or a relief valve | Approvable. Count how many go to safety | |
-| 1.5 | Without the model | Repeat 1.1 with `--rules-only` | Weaker. Known misses are listed in `tests/test_approval_safety.py` | |
-| 1.6 | The rule itself | Is it right that a question about something dangerous can never be approved, but a report of a missing guard can? | Your judgement | |
+| 1.5 | Without the model | Repeat 1.1 with `--rules-only`, then with a changed byte in `model.onnx` | Nothing can be approved | |
+| 1.6 | The rule itself | Is it right that only reports without any flag can be approved, and that safety cases are handled outside this system? | Your judgement | |
 
 ## 2. Authorisation
 
@@ -46,12 +46,13 @@ Read `store.py`, `worker.py`, `database.py` and the migrations.
 |---|---|---|---|---|
 | 3.1 **C** | No job without a valid approval | With `sqlite3`, insert a job for a blocked or undecided incident | Database refuses it | |
 | 3.2 **C** | Kill the process | Kill it during a delivery and start again | Delivered once, `deliveries` may be 2 | |
+| 3.6 **C** | Outdated approval | Approve a report with the worker off, change its text in the database, start the worker | Job withdrawn, incident back in review, nothing executed | |
 | 3.3 | Old data | Set `approvable=1` for a blocked incident in a copy, then approve it | 409, today's policy counts | |
 | 3.4 | Audit | Change an entry in a copy after dropping the trigger, run `verify-audit` | The change is found | |
 | 3.5 | Backup and restore | Follow [the runbook](RUNBOOK.md) | Same incidents, jobs and audit head | |
 | 3.6 | Upgrade | Start the new version on a database of version 1.1.0 | Migration 0003 runs once, data unchanged | |
 
-Known limits: someone who can write to the database file can drop the triggers. Jobs approved under an older policy and still queued during an upgrade are delivered.
+Known limits: someone who can write to the database file can drop the triggers.
 
 ## 4. Security
 

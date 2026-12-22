@@ -132,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     restore = commands.add_parser("restore", help="replace the database with a backup, service stopped")
     restore.add_argument("source", type=Path)
     restore.add_argument("--yes", action="store_true", help="confirm that the current data is replaced")
+    deactivate = commands.add_parser("deactivate-user", help="block a user and void their open approvals")
+    deactivate.add_argument("username")
     redact = commands.add_parser("redact", help="remove report text from closed incidents")
     redact.add_argument("--older-than-days", type=int, required=True)
     args = parser.parse_args(argv)
@@ -168,6 +170,9 @@ def main(argv: list[str] | None = None) -> int:
         from .store import Store
 
         print(f"Removed text from {Store(Database(settings.database), time.time).redact_closed(args.older_than_days)} incidents.")
+    elif args.command == "deactivate-user":
+        Auth(Database(settings.database), time.time).deactivate(args.username)
+        print(f"{args.username} is blocked.")
     elif args.command == "verify-audit":
         from .store import Store
 

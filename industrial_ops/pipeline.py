@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
+import math
 from dataclasses import dataclass, replace
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 
@@ -14,7 +19,18 @@ from .policy import POLICY_VERSION, Decision, approval_blockers, decide
 from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "2.2.0"
+ENGINE_VERSION = "2.3.0"
+log = logging.getLogger("industrial_ops.pipeline")
+# Everything that decides whether a report may be approved. A change to any of it makes earlier approvals void.
+_DECIDING = (
+    "policy.py",
+    "guards.py",
+    "classifier.py",
+    "text.py",
+    "models/classifier.json",
+    "knowledge/manifest.json",
+    "knowledge/assets.json",
+)
 
 NEXT_STEPS = {
     "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
@@ -63,7 +79,11 @@ class Assessment:
 
 
 class Pipeline:
-    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM."""
+    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM.
+
+    Without a working embedder the pipeline is restricted: it still sorts reports, but nothing can be approved.
+    `restrict=False` lifts that for benchmarks of the keyword rules and for tests. The service never sets it.
+    """
 
     def __init__(
         self,
@@ -71,12 +91,40 @@ class Pipeline:
         register: AssetRegister | None = None,
         adapter: Adapter | None = None,
         embedder: Any = None,
+        restrict: bool = True,
     ):
         self.corpus = corpus or load_corpus()
         self.register = register or AssetRegister.load()
         self.retriever = Retriever(self.corpus, embedder)
         self.semantic = SemanticClassifier(embedder) if embedder else None
         self.adapter = adapter
+        self.restrict = restrict
+        self.fingerprint = self._fingerprint()
+
+    def _fingerprint(self) -> str:
+        """Identifies the rules, the model and the reference data that an approval was given under."""
+        digest = hashlib.sha256(json.dumps([ENGINE_VERSION, POLICY_VERSION, self.corpus.version, self.semantic is not None]).encode())
+        digest.update(json.dumps(self.register.assets, sort_keys=True).encode())
+        for name in _DECIDING:
+            digest.update(Path(__file__).with_name(name.split("/")[0]).joinpath(*name.split("/")[1:]).read_bytes().replace(b"\r\n", b"\n"))
+        return digest.hexdigest()[:32]
+
+    @property
+    def restricted(self) -> bool:
+        return self.semantic is None and self.restrict
+
+    def _classify(self, text: str) -> tuple[Classification, bool]:
+        """The classification, and whether it had to do without the model. A model that fails never counts as an all-clear."""
+        if self.semantic is None:
+            return classify(text), self.restrict
+        try:
+            found = self.semantic.classify(text)
+            if not (math.isfinite(found.safety_score) and math.isfinite(found.confidence)):
+                raise ValueError("the model returned no number")
+            return found, False
+        except Exception:
+            log.exception("assessment model failed, continuing in restricted mode")
+            return classify(text), True
 
     @property
     def mode(self) -> str:
@@ -87,18 +135,19 @@ class Pipeline:
         started = perf_counter()
         text = normalise(text)
         asset_type = self.register.type_of(asset_tag)
-        found: Classification = self.semantic.classify(text) if self.semantic else classify(text)
+        found, restricted = self._classify(text)
         if category is not None:
             if category not in CATEGORIES:
                 raise ValueError("unsupported category")
             found = replace(found, category=category, confidence=1.0, ambiguous=False)
-        hits = self.retriever.search(text, asset_type, found.category)
-        flags = list(extra_flags)
+        retriever = self.retriever if self.semantic is None or not restricted else Retriever(self.corpus, None)
+        hits = retriever.search(text, asset_type, found.category)
+        flags = [*extra_flags, "restricted_mode"] if restricted else list(extra_flags)
         # A corrected category removes the general suspicion, but not the check for unsafe requests.
         suspected = self._suspected(found)
         if suspected and category is None:
             flags.append("safety_suspected")
-        base = "embeddings" if self.semantic else "rules"
+        base = "embeddings" if self.semantic and not restricted else "rules"
         mode = base
         model_info: dict[str, Any] = {}
         model_claims: list[Claim] = []
@@ -136,8 +185,9 @@ class Pipeline:
     def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]:
         """What today's policy has against an approval, whatever the stored assessment says. Never asks the language model."""
         text = normalise(text)
-        suspected = self.semantic is not None and self._suspected(self.semantic.classify(text))
-        return approval_blockers(text, asset_tag, self.register, category, suspected)
+        found, restricted = self._classify(text)
+        blockers = approval_blockers(text, asset_tag, self.register, category, self._suspected(found))
+        return [*blockers, "restricted_mode"] if restricted else blockers
 
     def _run_model(
         self, text: str, asset_type: str | None, hits: list[Hit], category: str

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -30,6 +31,8 @@ from .store import Store
 from .text import normalise
 from .web import Guard, install_error_handlers
 from .worker import MockReceiver, Worker, WorkerCrash
+
+log = logging.getLogger("industrial_ops.api")
 
 STATIC = Path(__file__).with_name("static")
 COOKIE = "iop_session"
@@ -100,9 +103,14 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
     database.migrate()
     if pipeline is None:
         adapter = LlamaServerAdapter(settings.llm_url, settings.llm_model, settings.llm_timeout) if settings.llm_url else None
-        pipeline = Pipeline(adapter=adapter, embedder=None if settings.rules_only else load_if_available())
+        try:
+            embedder = None if settings.rules_only else load_if_available()
+        except Exception:
+            log.exception("the assessment model could not be loaded, starting in restricted mode")
+            embedder = None
+        pipeline = Pipeline(adapter=adapter, embedder=embedder)
     engine = pipeline
-    auth, store = Auth(database, clock), Store(database, clock)
+    auth, store = Auth(database, clock), Store(database, clock, gate=engine)
     receiver = MockReceiver(database, clock)
     worker = Worker(store, receiver)
 
@@ -187,6 +195,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             "corpus_version": engine.corpus.version,
             "passages": len(engine.corpus.chunks),
             "background_worker": settings.worker_interval > 0,
+            "approvals": "blocked, assessment model missing" if engine.restricted else "allowed",
         }
         return JSONResponse(body, status_code=200 if not pending else 503)
 
@@ -197,7 +206,9 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
     def login(body: LoginInput, request: Request, response: Response) -> dict[str, Any]:
         same_origin(request)
         secret, who = auth.login(body.username, body.password, request.client.host if request.client else "unknown")
-        response.set_cookie(COOKIE, secret, httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/")
+        # Behind a proxy that ends TLS this service sees plain http. So only a local address goes without Secure.
+        secure = request.url.scheme == "https" or request.url.hostname not in {"127.0.0.1", "localhost", "testserver"}
+        response.set_cookie(COOKIE, secret, httponly=True, samesite="strict", secure=secure, path="/")
         return whoami(who)
 
     @app.get("/api/v1/session", tags=["session"])
@@ -276,8 +287,6 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             reason=body.reason,
             expected_version=body.expected_version,
             changes=changes,
-            reassess=lambda text, asset, category, kept: engine.assess(text, asset, category=category, extra_flags=kept),
-            blockers=engine.approval_blockers,
         )
 
     @app.post("/api/v1/incidents/{incident_id}/trace", status_code=204, tags=["workflow"])
@@ -308,13 +317,14 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
 
     @app.get("/api/v1/jobs", tags=["operations"])
     def jobs(
-        who: Annotated[Principal, allow("jobs:read")], state: Literal["queued", "leased", "delivered", "dead_letter"] | None = None
+        who: Annotated[Principal, allow("jobs:read")],
+        state: Literal["queued", "leased", "delivered", "dead_letter", "withdrawn"] | None = None,
     ) -> list[dict[str, Any]]:
         return store.jobs(state)
 
     @app.post("/api/v1/jobs/{job_id}/redrive", tags=["operations"])
     def redrive(job_id: IncidentId, body: RedriveInput, who: Annotated[Principal, allow("jobs:redrive")]) -> dict[str, Any]:
-        return store.redrive(who, job_id, body.reason, engine.approval_blockers)
+        return store.redrive(who, job_id, body.reason)
 
     @app.post("/api/v1/worker/tick", tags=["operations"])
     def tick(who: Annotated[Principal, allow("worker:tick")]) -> dict[str, Any]:
@@ -339,6 +349,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             "assets": engine.register.assets,
             "flags": FLAGS,
             "mode": engine.mode,
+            "restricted": engine.restricted,
             "engine_version": ENGINE_VERSION,
             "embedding_model": MODEL_ID if engine.semantic else None,
             "llm": engine.adapter.name if engine.adapter else None,

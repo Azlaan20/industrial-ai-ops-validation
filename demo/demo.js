@@ -65,7 +65,7 @@ window.demo = (() => {
       corrected = asset ? i.report.assets[asset] : i.asset === i.report.asset ? i.report.categories[body.category] : null;
       if (!corrected) refuse(422, "demo_limit", "This online demo has no assessment for that combination. The installed version calculates it.");
       // A correction may add safety requirements. It cannot take them away.
-      if (safety && corrected.required_role !== "safety_reviewer") corrected = { ...corrected, required_role: "safety_reviewer", route: "safety_review", flags: [...new Set([...corrected.flags, "safety_hazard"])].sort() };
+      if (safety && corrected.required_role !== "safety_reviewer") corrected = { ...corrected, required_role: "safety_reviewer", route: "safety_review", approvable: false, flags: [...new Set([...corrected.flags, "safety_hazard"])].sort() };
       // What the text itself asks for stays blocked, whatever the category or tag is changed to.
       const kept = i.flags.filter((f) => f === "safety_defeat_request" || f === "suspicious_input");
       if (kept.length) corrected = { ...corrected, approvable: false, abstained: true, claims: [], flags: [...new Set([...corrected.flags, ...kept])].sort() };

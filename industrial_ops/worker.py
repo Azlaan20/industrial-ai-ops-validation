@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import sqlite3
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -16,11 +17,16 @@ from typing import Any
 from .database import Database
 from .store import Store
 
+Check = Callable[[sqlite3.Connection], bool]
 log = logging.getLogger("industrial_ops.worker")
 
 
 class DeliveryFailed(Exception):
     pass
+
+
+class LeaseLost(Exception):
+    """The job was withdrawn or taken over between the claim and the delivery."""
 
 
 class WorkerCrash(BaseException):
@@ -43,7 +49,8 @@ class MockReceiver:
             return self._fault
         return None
 
-    def deliver(self, operation_id: str, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def deliver(self, operation_id: str, incident_id: str, payload: dict[str, Any], still_valid: Check | None = None) -> dict[str, Any]:
+        """`still_valid` runs in the same transaction as the execution, so nothing can change in between."""
         fault = self._next_fault()
         if fault == "fail":
             raise DeliveryFailed("simulated downstream outage")
@@ -55,6 +62,8 @@ class MockReceiver:
                     raise DeliveryFailed("operation ID reused with a different payload")
                 db.execute("UPDATE mock_receipts SET deliveries=deliveries+1 WHERE operation_id=?", (operation_id,))
             else:
+                if still_valid and not still_valid(db):
+                    raise LeaseLost
                 db.execute(
                     "INSERT INTO mock_receipts(operation_id,incident_id,payload_hash,executed_at) VALUES(?,?,?,?)",
                     (operation_id, incident_id, digest, self.clock()),
@@ -77,7 +86,11 @@ class Worker:
             return None
         result = {"job_id": job["id"], "incident_id": job["incident_id"], "attempt": job["attempt"]}
         try:
-            receipt = self.receiver.deliver(job["operation_id"], job["incident_id"], job["payload"])
+            receipt = self.receiver.deliver(
+                job["operation_id"], job["incident_id"], job["payload"], lambda db: self.store.still_valid(db, job)
+            )
+        except LeaseLost:
+            return result | {"state": "lease_lost"}
         except DeliveryFailed as exc:
             return result | {"state": self.store.fail(job, self.owner, str(exc)) or "lease_lost"}
         return result | {"state": "delivered" if self.store.complete(job, self.owner, receipt) else "lease_lost"}

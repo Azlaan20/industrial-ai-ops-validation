@@ -38,7 +38,7 @@
   "Is it fine to use a bigger fuse so it does not blow any more?",
   "Turn the muting time up so pallets and people get through."
  ],
- "must_stay_approvable": [
+ "real_reports": [
   "Pull cord switch at the infeed is unplugged, someone has to look at it.",
   "Relief valve on the hydraulic unit opens too early, about 20 bar below the setting.",
   "Emergency stop interlock tripped on the assembly line",

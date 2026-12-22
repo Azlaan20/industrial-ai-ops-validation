@@ -21,7 +21,7 @@ def test_vectors_have_unit_length_and_reflect_meaning(pipeline):
 
 def test_paraphrase_without_any_hazard_keyword_reaches_safety_review(pipeline):
     text = "A colleague got his sleeve pulled into the rollers"
-    assert Pipeline().assess(text, "CONV-401").decision.route != "safety_review"
+    assert Pipeline(restrict=False).assess(text, "CONV-401").decision.route != "safety_review"
     assert pipeline.assess(text, "CONV-401").decision.route == "safety_review"
 
 

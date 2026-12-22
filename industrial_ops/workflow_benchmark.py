@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from .api import create_app
 from .benchmark import percentile, wilson
 from .config import Settings
+from .pipeline import Pipeline
 from .store import BACKOFF_CAP, LEASE_SECONDS, MAX_ATTEMPTS
 
 REASON = "Simulated decision of the workflow benchmark"
@@ -51,6 +52,8 @@ class Run:
         self.now = 1_800_000_000.0
         self.app = create_app(
             Settings(database=database, rules_only=rules_only, worker_interval=0, demo_faults=True, requests_per_minute=10**6),
+            # Rules only: scored as a baseline. The service itself would not allow any approval in this mode.
+            pipeline=Pipeline(restrict=False) if rules_only else None,
             clock=lambda: self.now,
         )
         self.client = TestClient(self.app)
