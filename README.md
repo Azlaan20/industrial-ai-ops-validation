@@ -45,9 +45,9 @@ With containers: `docker compose --profile n8n up --build` also starts n8n. See 
 | Intake | Dashboard, HTTP API or n8n webhook. Strict schema, idempotency keys, near-duplicate detection |
 | Assessment | Local sentence embeddings with a small trained classifier, plus explicit hazard rules |
 | Evidence | Hybrid keyword and semantic search over 17 versioned documents. Statements are verbatim quotes with a source |
-| Policy | Deterministic. Unclear, unsupported or hostile input is escalated. A recognised request to defeat a protection cannot be approved by any role, not even after a correction |
+| Policy | Deterministic. Unclear, unsupported or hostile input is escalated. Only a report without any flag can be approved. Safety cases never can, by no role and after no correction |
 | Decision | Approve, reject or correct, always with a reason. Nobody decides on their own report. Safety cases need a safety reviewer |
-| Dispatch | Mock only. Leases, backoff with jitter, dead letter, redrive, at most one execution per approval |
+| Dispatch | Mock only. Leases, backoff with jitter, dead letter, redrive, at most one execution per approval. Every approval is checked again before dispatch |
 | Audit | Append-only, hash-chained, verifiable from the dashboard or the command line |
 
 A local language model can be attached. It is off by default because [the one tested made results worse](docs/EVALUATION.md#local-language-model-tested-not-worth-switching-on):
@@ -70,16 +70,19 @@ The price of caution is visible too: 15 of 54 harmless reports went to safety re
 statement. The tickets and labels were written by the same AI assistant as the classifier, so expect lower numbers on
 real reports. Full method, earlier misses and every error: [evaluation](docs/EVALUATION.md).
 
-Version 1.2.0 closed a gap found in that error analysis: two of three requests to defeat a protection had been sent to the safety reviewer,
-but the approve button was not locked. All nine such tickets in the three sets are now blocked for every role. That is a repair on known tickets, not
-evidence about new wording. **No independent person has tested or reviewed this yet.** The [test protocol](docs/INDEPENDENT_TEST_PROTOCOL.md)
+Requests to defeat a protection were the hardest part. Version 1.2.0 locked the approve button for the known cases. For 1.3.0, three sets of 40 newly worded unsafe
+requests were written. Looking for unsafe phrases let 23 and 24 of 40 through. Since then only reports without any flag can be approved, and on the third, untouched set
+3 of 40 got through (interval 80 to 97 % blocked). Those three are fixed, but **expect that new wording can still get past the rules**. The price: 64 of 136 answerable reports of the test sets,
+including all 33 hazard reports, can no longer be approved here. All of it was written by the same author.
+**No independent person has tested or reviewed this yet.** The [test protocol](docs/INDEPENDENT_TEST_PROTOCOL.md)
 and the [reviewer checklist](docs/REVIEWER_CHECKLIST.md) are ready for someone who wants to.
 
-On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Peak memory is 263 MB. Cost is zero.
+On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Under load the server handled about 100 requests per second without an error, with clearly longer waits from 16 parallel clients on.
+Peak memory is 266 MB. Cost is zero.
 
 ## Tested
 
-312 unit and integration tests, 18 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+348 unit and integration tests, 18 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more

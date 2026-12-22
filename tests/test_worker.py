@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from conftest import DANGER, REASON
+from conftest import REASON
 
 from industrial_ops.store import BACKOFF_CAP, LEASE_SECONDS, MAX_ATTEMPTS, backoff
 from industrial_ops.worker import MockReceiver, Worker, WorkerCrash
@@ -118,7 +118,7 @@ def test_job_without_a_valid_approval_is_never_delivered(plant):
 
 
 def test_every_execution_traces_back_to_an_approval(plant):
-    for asset, text, who in (("PUMP-101", None, "reviewer"), ("MOTOR-201", DANGER, "safety")):
+    for asset, text, who in (("PUMP-101", None, "reviewer"), ("PUMP-102", "Pump coupling makes a grinding noise at start", "safety")):
         incident = plant.incident(asset=asset, **({"summary": text} if text else {}))
         assert plant.decide(incident, who=who).status_code == 200
     while plant.worker.tick():
@@ -156,6 +156,7 @@ KILLED = """
 import sys, time
 sys.path.insert(0, {root!r})
 from industrial_ops.database import Database
+from industrial_ops.pipeline import Pipeline
 from industrial_ops.store import Store
 from industrial_ops.worker import MockReceiver, Worker
 db = Database({path!r})
@@ -166,7 +167,7 @@ def hang(*args):
     print("delivered", flush=True)
     time.sleep(60)
 receiver.deliver = hang
-Worker(Store(db, lambda: {now}), receiver, "doomed").tick()
+Worker(Store(db, lambda: {now}, gate=Pipeline(restrict=False)), receiver, "doomed").tick()
 """
 
 

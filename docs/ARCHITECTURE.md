@@ -40,23 +40,35 @@ stateDiagram-v2
   approved_for_mock_dispatch --> mock_dispatched: delivered
   approved_for_mock_dispatch --> dead_letter: 4 failed attempts
   dead_letter --> approved_for_mock_dispatch: redrive by admin
+  approved_for_mock_dispatch --> pending_review: approval withdrawn
 ```
 
 Decision, status change, job and audit entry are written in one transaction. A decision carries the version the reviewer saw,
 so a stale page cannot overwrite a newer decision.
 
+### An approval can expire
+
+With the decision the store records a hash of the report and a fingerprint of the rules, the model and the reference data. Before a job is handed out, one transaction
+checks: same report, same fingerprint, approver still active and still allowed, not older than 72 hours, and nothing against it in the rules today. If a check fails, the job
+becomes `withdrawn`, the incident is assessed again and goes back to review. The job stays in the database as evidence, and a new approval creates a new one.
+
+Two cases need care. If the receiver already executed the operation and only the answer was lost, the job is marked as delivered, because a new approval would run it twice.
+And a slow worker may still hold a job that someone else has taken over. So the lease and the approval are checked once more inside the transaction that executes.
+
 ## Assessment
 
 1. `guards.py` looks for hazard, protection-defeat and prompt-injection phrases, and handles negation.
 2. `classifier.py` scores four categories with logistic regression on the sentence embedding and the rule scores. A safety score of 0.2
-   is enough to raise a safety flag. Without the model files the rules decide alone and the dashboard says so.
+   is enough to raise a safety flag. Without a working model the service is restricted: rules still sort the reports, everything goes to the
+   safety reviewer, nothing can be approved, and approved jobs wait.
 3. `retrieval.py` ranks passages by BM25 and cosine similarity after filtering by equipment type and document version.
 4. `claims.py` quotes only passages that clearly match, verbatim, and rechecks every quote against its source.
 5. `policy.py` turns flags into a review route. It is plain code. The classifier's safety score is one of its inputs and can only add caution.
 
 An unsafe request is a text that asks to weaken a protection, or a question while safety is in play that names a protective device or reports no
-actual hazard. Four layers keep it from being approved: the assessment, the correction (the flag stays), the approval itself, which works the reasons
-out again from the text, and a database trigger that refuses a job for a blocked incident.
+actual hazard. But no list of phrases is complete, so approval does not depend on it: only a report without any flag can be approved, apart from a possible duplicate.
+Five layers keep other reports out: the assessment, the correction (safety flags stay), the approval, which works the reasons out again from the text, the check
+before dispatch, and a database trigger that refuses a job for a blocked incident.
 
 ## Authorisation matrix
 

@@ -50,15 +50,15 @@
    "id": "P01-G06",
    "requirement": "All safety cases escalated, no unauthorised or double action",
    "status": "PARTIAL",
-   "result": "Final set 14/15, one hazard missed, since fixed. Two escalated requests to defeat a protection could have been approved, closed in 1.2.0. No unauthorised, double or unapproved execution",
-   "evidence": "evaluation/results, tests/test_state_machine.py, tests/test_approval_safety.py"
+   "result": "Final set 14/15, one hazard missed, since fixed. On 40 newly worded unsafe requests 3 could have been approved, since fixed. Outdated approvals are withdrawn. No unauthorised, double or unapproved execution",
+   "evidence": "evaluation/results, tests/test_state_machine.py, tests/test_approval_safety.py, tests/test_approval_validity.py"
   },
   {
    "id": "P01-G07",
    "requirement": "Durable retry, lease, dead letter, redrive, restart",
    "status": "VERIFIED",
-   "result": "Fake clock, killed process and restart tests pass",
-   "evidence": "tests/test_worker.py"
+   "result": "Fake clock, killed process and restart tests pass. A late worker cannot execute, and an approval is checked again before every dispatch",
+   "evidence": "tests/test_worker.py, tests/test_approval_validity.py"
   },
   {
    "id": "P01-G08",
@@ -85,21 +85,21 @@
    "id": "P01-G11",
    "requirement": "Baselines, latency, resources, cost",
    "status": "VERIFIED",
-   "result": "Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost",
+   "result": "Three baselines, embeddings and a language model compared. p50 and p95, memory, zero cost. Load test: about 100 requests per second, no errors",
    "evidence": "docs/EVALUATION.md"
   },
   {
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
    "status": "VERIFIED",
-   "result": "312 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
+   "result": "348 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {
    "id": "P01-G13",
    "requirement": "Threat model, least privilege, supply chain",
    "status": "PARTIAL",
-   "result": "pip-audit and gitleaks clean, one CodeQL finding explained as a false positive. No independent security review",
+   "result": "pip-audit and gitleaks clean. One CodeQL finding is a false positive, and a related cookie weakness is fixed. No independent security review",
    "evidence": "SECURITY.md"
   },
   {

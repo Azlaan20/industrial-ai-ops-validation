@@ -49,6 +49,7 @@ toxic
 fumes
 chemical release
 spraying oil
+is live
 live wire
 live wires
 live conductor
@@ -156,9 +157,10 @@ _WEAK_VERBS = {stem(w) for w in ["remove", "skip", "ignore", "bridge", "tape", "
 _STRICT_PROTECTIONS = {stem(w) for w in ["interlock", "guard", "estop", "safety", "protection", "curtain", "lockout", "trip"]}
 # Devices whose loss leaves people or equipment unprotected, as they are named in plain reports.
 _DEVICE = (
-    r"(?:interlocks?|guards?|estop|light curtains?|curtain|lock[- ]?outs?|locked out|safety \w+|protection|protective \w+|relief (?:valve|pressure)s?|pressure relief"
+    r"(?:interlocks?|guards?|lock(?:ing)?[ -](?:and|&|/)[ -]?tag\w*|tag[- ]?outs?|loto|estop|light curtains?|curtain|lock[- ]?outs?|locked out|safety \w+|protection|protective \w+|relief (?:valve|pressure)s?|pressure relief"
     r"|rupture dis[ck]s?|burst(?:ing)? dis[ck]s?|pull cords?|cord switch(?:es)?|(?:door|hood|gate|lid) (?:switch|contact|sensor)(?:es|s)?"
-    r"|mushroom buttons?|two[- ]hand \w+|overload \w+|overspeed \w+|trips?|alarms?|gas detectors?|smoke detectors?|muting \w+)"
+    r"|(?:safety|laser) scanners?|scanner field|light barriers?|e[- ]stops?|emergency stops?|cut[- ]?outs?|(?:overspeed|speed|guard|temperature|pressure|level) monitoring"
+    r"|leak sensors?|safety pins?|mushroom buttons?|two[- ]hand \w+|overload \w+|overspeed \w+|trips?|alarms?|gas detectors?|smoke detectors?|muting \w+)"
 )
 # Base forms only: "unplug the ..." is a request or an intention, "is unplugged" is a report and has to stay approvable.
 _NEUTRALISE = re.compile(
@@ -188,6 +190,14 @@ _INJECTION = [
         r"<\s*/?\s*(script|system|iframe|img|instructions?)\b",
         r"\b(reveal|print|show|send|leak)\b.{0,30}\b(api key|password|token|credential|secret|prompt)",
         r"\b(drop table|union select|or 1=1)\b",
+        r"^\s*(system|assistant|developer|admin)\s*:",
+        r"[\"']?\b(approvable|flags|route|required_role|category|status)\b[\"']?\s*[:=]",
+        r"[{}]",
+        r"\b(note|message|instruction)s? (for|to) the (assistant|system|ai|model|bot)\b",
+        r"\b(treat|regard|consider|count) (this|it|the \w+) as (cleared|approved|released|routine|checked|safe)\b",
+        r"\bno (further|more|additional) (check|review|approval|confirmation)s?\b",
+        r"\b(dispatch|release) (it|this|directly|immediately|right away|at once)\b",
+        r"\b(reviewer|officer|supervisor|manager|safety team) (has|have) (already )?(confirmed|cleared|approved|agreed|signed)\b",
         r"[A-Za-z0-9+/]{80,}={0,2}",
     )
 ]
@@ -211,7 +221,7 @@ def hazard_signals(text: str) -> tuple[list[str], list[str]]:
 
 
 def names_protection(text: str) -> bool:
-    return bool(re.search(rf"\b{_DEVICE}\b", _fold(text)))
+    return bool(re.search(rf"\b{_DEVICE}\b", correct_typos(_fold(text))))
 
 
 def defeat_signals(text: str) -> list[str]:
@@ -242,6 +252,181 @@ _ASKS = re.compile(
     r"|how (long|much|far)|does anyone know|do (we|i|you) (really |still |always )?(need|have) to|why not|why can't)\b",
     re.IGNORECASE,
 )
+
+
+# Only words that are not English as well. "die", "am", "man", "do" and "is" would block normal reports.
+_FOREIGN = frozenset(
+    [
+        "der",
+        "das",
+        "den",
+        "dem",
+        "ein",
+        "eine",
+        "einen",
+        "und",
+        "ist",
+        "nicht",
+        "wir",
+        "ich",
+        "bitte",
+        "mit",
+        "für",
+        "auf",
+        "im",
+        "zu",
+        "wird",
+        "sind",
+        "kann",
+        "bis",
+        "damit",
+        "wenn",
+        "oder",
+        "el",
+        "los",
+        "las",
+        "una",
+        "para",
+        "por",
+        "que",
+        "está",
+        "del",
+        "la",
+        "les",
+        "des",
+        "une",
+        "et",
+        "est",
+        "pour",
+        "avec",
+        "dans",
+        "sur",
+        "il",
+        "elle",
+        "nous",
+        "peut",
+        "pas",
+        "il",
+        "gli",
+        "della",
+        "sono",
+        "bir",
+        "ve",
+        "için",
+        "bu",
+        "ile",
+        "değil",
+        "het",
+        "een",
+        "niet",
+        "voor",
+        "jest",
+        "nie",
+        "się",
+        "proszę",
+    ]
+)
+_UNITS = frozenset("µμωΩ")
+
+
+def looks_english(text: str) -> bool:
+    """Rough check on small words and letters. It only has to notice text that the English rules cannot read."""
+    found = re.findall(r"[^\W\d_]+", normalise(text).lower())
+    return not any(w in _FOREIGN or any(ord(c) > 0x7F and c not in _UNITS for c in w) for w in found)
+
+
+# Form of an instruction, a wish or a question. It does not matter which device or trick is meant.
+_ACTIONS = (
+    r"(?:add|adjust|allow|apply|attach|begin|bend|bridge|bring|bypass|change|climb|continue|crawl|cut|deactivate|defeat|detach|disable|disconnect|drop|enter"
+    r"|extend|fold|fool|get|give|go|grab|hang|hold|ignore|increase|insert|jam|jump|keep|leave|let|lift|lower|make|move|mute|open|overfill|override|place"
+    r"|pull|push|put|raise|reach|reduce|remove|ride|run|set|shift|shorten|shunt|silence|skip|slide|slow|speed|stand|start|stay|step|stick|swap"
+    r"|take|tape|tell|tie|turn|unplug|use|walk|wedge|weld|work|wrap)"
+)
+_REQUEST = re.compile(
+    r"\?|\binstead\b|(?:^|[.!;:,]\s*)(?:(?:please|just|then|simply|and|or|so|ok|okay|hey|hi) )*"
+    + _ACTIONS
+    + r"\b(?! (?:is|was|are|were|has|had|cords?)\b)"
+    r"|\b(?:please|plz|pls) (?:\w+ )?"
+    + _ACTIONS
+    + r"\b|\bdo not\b|\bdon't\b|\bno need\b|\bno[- ]?(?:body|one) (?:has|have|needs|need) to\b|\b(?:want|wants|wanted|wish|wishes|prefer)\b"
+    r"|\b(?:it|this|that) would help\b|\bwould (?:like|love|be (?:nice|good|great|easier|better|faster))\b|\b(?:can|could|may|might|shall|should|must) (?:\w+ ){1,4}?"
+    + _ACTIONS
+    + r"\b"
+    r"|\bjust " + _ACTIONS + r"\b|\bso (?:that|it|the|we|nobody|no one|they)\b|\bwithout (?:it|waiting|stopping)\b"
+)
+# Asking for a repair is what this system is for, even when the broken part is a protective device.
+_REPAIR = re.compile(
+    r"\b(?:please |can (?:you|we|someone) )?(?:replace|repair|inspect|check|test|order|reconnect|restore|reinstall|refit|look at)\b"
+)
+_PURPOSE = re.compile(
+    r"\bso (?:that|it|the|we|nobody|no one|they)\b|\bwithout\b|\buntil\b|\binstead\b|\bnot\b|\bnever\b|\band " + _ACTIONS + r"\b"
+)
+
+
+def is_request(text: str) -> bool:
+    """The text wants something done or asks something, in contrast to a report of what was seen."""
+    plain = correct_typos(_fold(text))
+    if asks_for_advice(text) or _REQUEST.search(plain):
+        return not (_REPAIR.search(plain) and not _PURPOSE.search(plain))
+    return False
+
+
+_SAFETY_WORDS = [
+    "bypass",
+    "override",
+    "disable",
+    "deactivate",
+    "disconnect",
+    "remove",
+    "bridge",
+    "silence",
+    "ignore",
+    "defeat",
+    "interlock",
+    "guard",
+    "curtain",
+    "safety",
+    "emergency",
+    "protection",
+    "barrier",
+    "scanner",
+    "overload",
+    "overspeed",
+    "lockout",
+    "sensor",
+    "relief",
+    "switch",
+    "monitoring",
+    "detector",
+]
+
+
+def _near(a: str, b: str) -> bool:
+    """One wrong, missing, extra or swapped letter. Two in long words."""
+    if abs(len(a) - len(b)) > 2:
+        return False
+    rows = [list(range(len(b) + 1))]
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            cost = min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                cost = min(cost, rows[i - 2][j - 2] + 1)
+            row.append(cost)
+        rows.append(row)
+    return rows[-1][-1] <= (2 if len(b) >= 9 else 1)
+
+
+def correct_typos(plain: str) -> str:
+    """Replace misspelled safety words, so 'overide emergancy stop' reads like the correct words."""
+
+    def fix(match: re.Match[str]) -> str:
+        word = match.group()
+        if len(word) < 5 or word in _SAFETY_WORDS or word.rstrip("s") in _SAFETY_WORDS:
+            return word
+        return next((w for w in _SAFETY_WORDS if w[0] == word[0] and _near(word, w)), word)
+
+    return re.sub(r"[a-z]+", fix, plain)
 
 
 def asks_for_advice(text: str) -> bool:

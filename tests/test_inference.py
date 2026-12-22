@@ -48,7 +48,7 @@ def server():
 
 @pytest.fixture
 def pipeline(server):
-    return Pipeline(adapter=LlamaServerAdapter(f"http://127.0.0.1:{server.server_port}", "fake", timeout=0.5))
+    return Pipeline(restrict=False, adapter=LlamaServerAdapter(f"http://127.0.0.1:{server.server_port}", "fake", timeout=0.5))
 
 
 def test_valid_claims_are_used_and_mode_is_visible(server, pipeline):
@@ -93,7 +93,7 @@ def test_every_failure_falls_back_to_the_rules(server, pipeline, setup, reason):
 
 
 def test_unavailable_model_falls_back():
-    a = Pipeline(adapter=LlamaServerAdapter("http://127.0.0.1:9", "none", timeout=2)).assess(REPORT, "PUMP-101")
+    a = Pipeline(restrict=False, adapter=LlamaServerAdapter("http://127.0.0.1:9", "none", timeout=2)).assess(REPORT, "PUMP-101")
     assert a.mode == "rules+llm_failed" and a.model["failure"] in {"unavailable", "timeout"}
 
 

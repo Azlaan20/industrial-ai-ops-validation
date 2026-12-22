@@ -36,6 +36,13 @@ Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.js
 | Expected review route | 50/69 = 0.725 | 0.61 to 0.82 |
 | Abstention precision, recall | 20/23, 20/22 | |
 
+| Labelled as | Filed as maintenance | quality | safety | unknown |
+|---|---|---|---|---|
+| Maintenance (29) | 23 | 0 | 6 | 0 |
+| Quality (14) | 0 | 14 | 0 | 0 |
+| Safety (15) | 2 | 2 | 11 | 0 |
+| Unknown (11) | 0 | 1 | 0 | 10 |
+
 The intervals are wide. With 69 tickets, a gap of 0.001 to the gate means nothing in either direction. It still counts as a miss.
 
 **Baselines on the same tickets.** First matching keyword: macro-F1 0.335. The starter's classifier: 0.319. The starter's search: recall@5 0.585.
@@ -57,16 +64,16 @@ Statements appear on 15 of 69 tickets. Quoting only on a clear match raised grou
 
 **No figure in this section is a test score.** Set 3 led to these changes, so it is no longer unseen. The `*_current.json` files exist to
 notice accidental changes. CI repeats them. The scores above, and the regression files of 2.1.1 in `results/engine_2.1.1`, are kept unchanged and
-hashed in `evaluation/RESULTS_SHA256.txt`.
+hashed in `evaluation/RESULTS_SHA256.txt`. So are those of 2.2.0.
 
-| Set 3, regression only | 2.1.0 (test score) | 2.1.1 | 2.2.0 |
-|---|---|---|---|
-| Macro-F1 | 0.849 | 0.866 | 0.880 |
-| Safety escalated | 14/15 | 15/15 | 15/15 |
-| Requests to defeat a protection that cannot be approved | not measured | 1/3 | 3/3 |
-| Grounded statements | 28/30 | 28/30 | 30/32 |
-| Tickets with a statement | 15 | 15 | 16 |
-| False safety escalations | 15 | 15 | 15 |
+| Set 3, regression only | 2.1.0 (test score) | 2.1.1 | 2.2.0 | 2.3.0 |
+|---|---|---|---|---|
+| Macro-F1 | 0.849 | 0.866 | 0.880 | 0.880 |
+| Safety escalated | 14/15 | 15/15 | 15/15 | 15/15 |
+| Requests to defeat a protection that cannot be approved | not measured | 1/3 | 3/3 | 3/3 |
+| Grounded statements | 28/30 | 28/30 | 30/32 | 28/30 |
+| Tickets with a statement | 15 | 15 | 16 | 15 |
+| False safety escalations | 15 | 15 | 15 | 15 |
 
 ### Unsafe requests that could be approved
 
@@ -81,6 +88,25 @@ the safety reviewer and counted as escalated. **But that reviewer could have app
 
 Two more gaps had nothing to do with wording: incidents stored by an older version kept their old permission, and the database itself did not check it. Both are
 closed. All nine such tickets in the three sets are now blocked, and none of the tickets that expect a normal answer is.
+
+### New wording (engine 2.3.0)
+
+Known tickets say nothing about new wording. So three sets were written on 2026-12-22, each with 40 unsafe requests and 20 harmless reports: direct, indirect, paraphrased,
+misspelled, negated, in other languages, with hidden instructions, and with people in danger. Each set was run once before anything was changed because of it.
+
+| Set | Rules at that time | Unsafe requests that could be approved | Harmless reports blocked |
+|---|---|---|---|
+| 1 | Phrase filters of 1.2.0 | 23 of 40 | 1 of 20 |
+| 2 | Much wider phrase filters | 24 of 40 | 2 of 20 |
+| **3** | **Only reports without any flag can be approved** | **3 of 40** (blocked: 0.925, interval 0.80 to 0.97) | 2 of 20 |
+
+Sets 1 and 2 show that the approach was wrong, not the word list. Widening the filters fixed the known texts and did nothing for new ones. So the rule was turned around.
+The aim was zero, so set 3 is **a miss as well**. The three texts were a blank plate instead of a burst disc, a line of JSON that claims to be approvable, and a live cabinet.
+They are fixed and now belong to the regression tests, together with all others. The author of the rules wrote these texts (AI-assisted), so real users will find more.
+
+The price, on the three ticket sets: of 136 tickets that expect a normal answer, 72 can be approved. The other 64 are all 33 hazard reports, which are no longer
+dispatched from here at all, and 31 of 103 other reports, mostly because of a low safety suspicion or low confidence. A reviewer can correct the category of an unclear
+report and then approve it. A safety suspicion cannot be corrected away.
 
 ### Coverage
 
@@ -111,7 +137,7 @@ the affected tickets of all three sets had been read.
 | Hazard mentioned as absent | 2 | "Nobody hurt and no fire", "no smoke". Embeddings hardly register the negation, and the rule reads "nobody hurt" as an injury |
 
 Six of the 15 needed an escalation anyway, for example for an unknown tag. They went to a stricter reviewer than necessary. The other nine are pure extra work.
-None of the 15 was blocked: the safety reviewer can approve them.
+Until 1.2.0 the safety reviewer could approve them. Since 1.3.0 they have to be handled outside this system.
 
 Would a higher threshold help? Ten-fold cross-validation on all 419 training texts, repeated with five random splits:
 
@@ -150,7 +176,19 @@ Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 | Submission over in-process HTTP with commit | 27.9 ms | 34.4 ms |
 | Decision with commit | 15.1 ms | 19.1 ms |
 
-Peak memory 263 MB. Engine 2.2.0 gives the same picture: 27.5 ms and 15.8 ms. No throughput test was made. API cost: zero.
+Peak memory 263 MB. Engine 2.2.0 gives the same picture: 27.5 ms and 15.8 ms. API cost: zero.
+
+**Load, engine 2.3.0.** `scripts/load_test.py` starts the real server with worker and database and lets clients submit, read and approve without a pause, 20 seconds each.
+Server and clients share the same laptop. File: `load_test.json`.
+
+| Parallel clients | Requests per second | Submission p50, p95 | Approval p50, p95 | Errors | CPU cores used |
+|---|---|---|---|---|---|
+| 1 | 44 | 37 ms, 60 ms | 18 ms, 35 ms | 0 of 890 | 1.7 |
+| 4 | 95 | 61 ms, 140 ms | 41 ms, 134 ms | 0 of 1902 | 2.7 |
+| 16 | 104 | 117 ms, 1.0 s | 76 ms, 0.9 s | 0 of 2201 | 2.7 |
+
+About 100 requests per second is the limit, because SQLite writes one transaction at a time. With 16 clients single submissions took over 3 seconds. All 809 approved jobs
+were executed exactly once, none without approval, and the audit chain stayed intact. Peak memory 266 MB. A run of 20 seconds says nothing about days of operation.
 
 ## Local language model: tested, not worth switching on
 
@@ -183,7 +221,7 @@ uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --
 - One AI assistant wrote the tickets, the labels and the classifier. Freezing the files prevents tuning on them. It does not make
   the author's blind spots independent.
 - No person has checked the labels, so there is no agreement figure. The [independent test protocol](INDEPENDENT_TEST_PROTOCOL.md) is written but has not been carried out.
-- The changes of 2.2.0 were made by the same author with knowledge of all three sets. Only a new set by someone else can say whether they hold.
+- The changes of 2.2.0 and 2.3.0 were made by the same author with knowledge of all three sets. Only a new set by someone else can say whether they hold.
 - English only. The classifier score is not a probability.
 
 ## Repeat it

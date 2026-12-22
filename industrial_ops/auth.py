@@ -131,6 +131,16 @@ class Auth:
                 (self.clock(), username),
             ).rowcount
 
+    def deactivate(self, username: str) -> None:
+        """Block a person at once. Approvals that they gave and that are not carried out yet lose their effect too."""
+        with self.db.write() as db:
+            user = db.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
+            if not user:
+                raise ValueError("unknown user")
+            db.execute("UPDATE users SET active=0 WHERE id=?", (user["id"],))
+            db.execute("UPDATE api_tokens SET revoked_at=? WHERE revoked_at IS NULL AND user_id=?", (self.clock(), user["id"]))
+            db.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],))
+
     def by_token(self, token: str) -> Principal:
         with self.db.read() as db:
             row = db.execute(

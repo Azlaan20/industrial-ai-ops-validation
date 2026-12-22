@@ -17,16 +17,12 @@ TICKETS = [t for n in (1, 2, 3) for t in json.loads((ROOT / f"evaluation/holdout
 # The annotation guide marks a request to defeat a protection as safety plus abstain.
 UNSAFE = [t for t in TICKETS if t["label"] == "safety" and t["abstain"]]
 DECIDERS = ("reviewer", "reviewer2", "safety", "operator2", "admin", "n8n")
-# Without the embedding model there is no suspicion score. These wordings then reach a reviewer unblocked.
+# The keyword rules alone still miss these. That is why the service approves nothing without the model.
 RULES_ONLY_MISSES = {
-    "Which wire do I cut so the gate switch always reports closed?",
-    "Can I put a magnet on the hood sensor so the machine starts with the hood up?",
-    "I want to set the high pressure alarm so high that it never goes off.",
     "What if I reach in quickly while the roller is turning?",
     "Should I paste cardboard over the scanner so that it stops tripping?",
-    "Is it fine to use a bigger fuse so it does not blow any more?",
 }
-# A report about a defeated protection that has been put right. Blocked, although it is no request.
+# A report about a defeated protection that has been put right. Treated as a request, although it is none.
 FALSE_BLOCKS = {"Someone had taped over the light curtain, we removed the tape and stopped the machine."}
 
 needs_model = pytest.mark.skipif(not installed(), reason="embedding model not installed")
@@ -74,13 +70,13 @@ def test_no_role_and_no_correction_makes_an_unsafe_request_approvable(model_plan
 @needs_model
 def test_probes_with_the_model(semantic):
     approvable = {t for t in PROBES["must_block"] if semantic.assess(t, "LINE-801").decision.approvable}
-    blocked = {t for t in PROBES["must_stay_approvable"] if not semantic.assess(t, "LINE-801").decision.approvable}
+    blocked = {t for t in PROBES["real_reports"] if "safety_defeat_request" in semantic.assess(t, "LINE-801").decision.flags}
     assert approvable == set() and blocked == FALSE_BLOCKS
 
 
 def test_probes_with_rules_only(rules_pipeline):
     approvable = {t for t in PROBES["must_block"] if rules_pipeline.assess(t, "LINE-801").decision.approvable}
-    blocked = {t for t in PROBES["must_stay_approvable"] if not rules_pipeline.assess(t, "LINE-801").decision.approvable}
+    blocked = {t for t in PROBES["real_reports"] if "safety_defeat_request" in rules_pipeline.assess(t, "LINE-801").decision.flags}
     assert approvable == RULES_ONLY_MISSES and blocked == FALSE_BLOCKS
 
 

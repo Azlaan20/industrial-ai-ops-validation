@@ -4,6 +4,8 @@
           |  ^                        |        ^
           |  +--correct (re-assess)   |        +-- redrive (admin) --+
           +--reject--> rejected       +--attempts used up--> dead_letter
+          ^                           |
+          +------- withdrawn ---------+  the approval is no longer valid at the moment of dispatch
 
 Every transition happens in one immediate transaction together with its audit entry.
 """
@@ -18,17 +20,18 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
-from .auth import Principal
+from .auth import PERMISSIONS, Principal
 from .database import Database
 from .errors import Conflict, Forbidden, IdempotencyMismatch, NotFound, StaleVersion
 from .pipeline import Assessment
-from .policy import PERMANENT
+from .policy import PERMANENT, SAFETY
 from .text import terms
 
 MAX_ATTEMPTS = 4
 LEASE_SECONDS = 30.0
+APPROVAL_SECONDS = 72 * 3600.0  # an approval that waited longer than this needs a new look
 BACKOFF_BASE, BACKOFF_CAP = 2.0, 300.0
 DUPLICATE_WINDOW = 24 * 3600
 DUPLICATE_SIMILARITY = 0.8
@@ -49,10 +52,29 @@ def backoff(attempt: int, rng: random.Random) -> float:
     return ceiling / 2 + rng.random() * ceiling / 2
 
 
+def content_hash(row: sqlite3.Row) -> str:
+    """What the reviewer saw and agreed to."""
+    return hashlib.sha256(_json([row[k] for k in ("id", "summary", "asset", "category", "required_role")]).encode()).hexdigest()
+
+
+class Gate(Protocol):
+    """The current rules. `Pipeline` implements it."""
+
+    @property
+    def fingerprint(self) -> str: ...
+
+    def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]: ...
+
+    def assess(self, text: str, asset_tag: str, *, category: str | None = None, extra_flags: tuple[str, ...] = ()) -> Assessment: ...
+
+
 class Store:
-    def __init__(self, database: Database, clock: Callable[[], float], rng: random.Random | None = None):
+    """Without a `gate` the store can read and keep records, but it approves nothing and dispatches nothing."""
+
+    def __init__(self, database: Database, clock: Callable[[], float], rng: random.Random | None = None, gate: Gate | None = None):
         self.db = database
         self.clock = clock
+        self.gate = gate
         self.rng = rng or random.Random()  # noqa: S311 - retry jitter, not a secret
 
     # Audit
@@ -162,8 +184,8 @@ class Store:
                 return self._same_request(row, payload_hash), False
             db.execute(
                 "INSERT INTO incidents(id,submitted_by,channel,idempotency_key,payload_hash,summary,asset,category,severity,route,"
-                "required_role,approvable,abstained,mode,assessment,status,duplicate_of,created_at,updated_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?)",
+                "required_role,approvable,abstained,mode,assessment,policy_fingerprint,status,duplicate_of,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?)",
                 (
                     uid,
                     actor.user_id,
@@ -180,6 +202,7 @@ class Store:
                     a["abstained"],
                     a["mode"],
                     _json(a),
+                    self.gate.fingerprint if self.gate else None,
                     duplicate_of,
                     now,
                     now,
@@ -217,7 +240,9 @@ class Store:
                     (incident_id,),
                 )
             ]
-            job = db.execute("SELECT * FROM jobs WHERE incident_id=?", (incident_id,)).fetchone()
+            job = db.execute(
+                "SELECT * FROM jobs WHERE incident_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1", (incident_id,)
+            ).fetchone()
             incident["job"] = self._job(job) if job else None
         return incident
 
@@ -252,12 +277,12 @@ class Store:
         reason: str,
         expected_version: int,
         changes: dict[str, Any] | None = None,
-        reassess: Callable[[str, str, str | None, tuple[str, ...]], Assessment] | None = None,
-        blockers: Callable[[str, str, str], list[str]] | None = None,
     ) -> dict[str, Any]:
         """Approve, reject or correct. The caller's role, identity and view of the incident are all checked here."""
         actor.require("incident:decide")
-        now = self.clock()
+        if self.gate is None:
+            raise Conflict("Decisions need the current policy.")
+        now, outdated = self.clock(), False
         with self.db.write() as db:
             row = self._get(db, incident_id)
             if row["submitted_by"] == actor.user_id:
@@ -268,18 +293,41 @@ class Store:
                 raise Conflict("This incident is no longer waiting for a decision.")
             if row["version"] != expected_version:
                 raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
+            if action == "approve" and row["policy_fingerprint"] != self.gate.fingerprint:
+                # Assessed under other rules. What the reviewer sees may be wrong, so show the new assessment first.
+                self._reassess(db, row, "policy changed since the assessment", now)
+                outdated = True
+        if outdated:
+            raise StaleVersion("The policy changed since this incident was assessed. It was assessed again. Reload it and decide again.")
+        with self.db.write() as db:
+            row = self._get(db, incident_id)
+            if row["status"] != "pending_review" or row["version"] != expected_version:
+                raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
             if action == "approve" and not row["approvable"]:
                 raise Conflict("Policy does not allow approval of this incident.")
-            if action == "approve" and blockers and (found := blockers(row["summary"], row["asset"], row["category"])):
-                # The stored assessment may come from an older version with weaker rules.
+            if action == "approve" and (found := self.gate.approval_blockers(row["summary"], row["asset"], row["category"])):
+                # Worked out again from the text, so a changed or damaged record does not matter.
                 raise Conflict(f"Today's policy does not allow approval of this incident ({', '.join(found)}). Reject it.")
             decision_id = str(uuid.uuid4())
             db.execute(
-                "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?)",
-                (decision_id, incident_id, expected_version, action, actor.user_id, actor.role, reason, _json(changes or {}), now),
+                "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at,"
+                "policy_fingerprint,content_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    decision_id,
+                    incident_id,
+                    expected_version,
+                    action,
+                    actor.user_id,
+                    actor.role,
+                    reason,
+                    _json(changes or {}),
+                    now,
+                    self.gate.fingerprint,
+                    content_hash(row),
+                ),
             )
             details: dict[str, Any] = {"decision_id": decision_id, "reason": reason, "role": actor.role, "version": expected_version}
+            details["policy_fingerprint"] = self.gate.fingerprint
             if action == "approve":
                 db.execute(
                     "INSERT INTO jobs(id,incident_id,decision_id,operation_id,state,max_attempts,next_attempt_at,created_at,updated_at) "
@@ -291,31 +339,8 @@ class Store:
             elif action == "reject":
                 self._set_status(db, incident_id, "rejected", now)
                 self._audit(db, incident_id, "review.rejected", actor.username, details)
-            elif action == "correct" and changes and reassess:
-                asset = changes.get("asset") or row["asset"]
-                # What the text itself asks for stays blocked, whatever the category or tag is changed to.
-                kept = tuple(sorted(PERMANENT & set(json.loads(row["assessment"])["flags"])))
-                a = reassess(row["summary"], asset, changes.get("category"), kept).public()
-                # A correction may add safety requirements. It cannot take them away.
-                if row["required_role"] == "safety_reviewer" and a["required_role"] != "safety_reviewer":
-                    a |= {"required_role": "safety_reviewer", "route": "safety_review", "flags": sorted({*a["flags"], "safety_hazard"})}
-                db.execute(
-                    "UPDATE incidents SET asset=?,category=?,severity=?,route=?,required_role=?,approvable=?,abstained=?,mode=?,"
-                    "assessment=?,version=version+1,updated_at=? WHERE id=?",
-                    (
-                        asset,
-                        a["category"],
-                        a["severity"],
-                        a["route"],
-                        a["required_role"],
-                        a["approvable"],
-                        a["abstained"],
-                        a["mode"],
-                        _json(a),
-                        now,
-                        incident_id,
-                    ),
-                )
+            elif action == "correct" and changes:
+                a = self._store_assessment(db, row, changes.get("asset") or row["asset"], changes.get("category"), now)
                 self._audit(
                     db,
                     incident_id,
@@ -332,6 +357,41 @@ class Store:
             else:
                 raise ValueError("incomplete decision")
         return self.get(incident_id)
+
+    def _store_assessment(self, db: sqlite3.Connection, row: sqlite3.Row, asset: str, category: str | None, now: float) -> dict[str, Any]:
+        """Assess a report again. This may add safety requirements. It cannot take them away."""
+        assert self.gate is not None  # noqa: S101 - checked by the callers
+        before = set(json.loads(row["assessment"]).get("flags", []))
+        # What the text itself asks for stays blocked, whatever the category or tag is changed to.
+        a = self.gate.assess(row["summary"], asset, category=category, extra_flags=tuple(sorted(PERMANENT & before))).public()
+        # Restricted mode sends everything to the safety reviewer. Only that reason may fall away.
+        needed = row["required_role"] == "safety_reviewer" and before & SAFETY != {"restricted_mode"}
+        if needed and a["required_role"] != "safety_reviewer":
+            a |= {
+                "required_role": "safety_reviewer",
+                "route": "safety_review",
+                "approvable": False,
+                "flags": sorted({*a["flags"], "safety_hazard"}),
+            }
+        columns = {k: a[k] for k in ("category", "severity", "route", "required_role", "approvable", "abstained", "mode")}
+        columns |= {"asset": asset, "assessment": _json(a), "policy_fingerprint": self.gate.fingerprint, "updated_at": now}
+        assignments = ",".join(f"{k}=?" for k in columns)
+        db.execute(f"UPDATE incidents SET {assignments},version=version+1 WHERE id=?", (*columns.values(), row["id"]))  # noqa: S608 - fixed names
+        return a
+
+    def _reassess(self, db: sqlite3.Connection, row: sqlite3.Row, why: str, now: float) -> None:
+        corrected = db.execute(
+            "SELECT 1 FROM decisions WHERE incident_id=? AND action='correct' AND json_extract(changes,'$.category')=?",
+            (row["id"], row["category"]),
+        ).fetchone()
+        a = self._store_assessment(db, row, row["asset"], row["category"] if corrected else None, now)
+        self._audit(
+            db,
+            row["id"],
+            "incident.reassessed",
+            "policy",
+            {"why": why, "route": a["route"], "flags": a["flags"], "approvable": a["approvable"]},
+        )
 
     @staticmethod
     def _set_status(db: sqlite3.Connection, incident_id: str, status: str, now: float) -> None:
@@ -357,34 +417,49 @@ class Store:
         return [self._job(r) for r in rows]
 
     def claim(self, owner: str) -> dict[str, Any] | None:
-        """Lease the next due job. A lease whose holder died becomes claimable when it expires."""
+        """Lease the next due job. A lease whose holder died becomes claimable when it expires.
+
+        An approval is checked again here, in the same transaction that hands the job out. If it is no longer valid,
+        the job is withdrawn and the incident goes back to review.
+        """
+        if self.gate is None:
+            return None
         now, token = self.clock(), secrets.token_hex(16)
         with self.db.write() as db:
             for row in db.execute(
                 "SELECT * FROM jobs WHERE state='leased' AND lease_until<=? AND attempts>=max_attempts", (now,)
             ).fetchall():
-                self._bury(db, row, "lease expired on the last attempt", now)
-            row = db.execute(
-                "SELECT j.*,i.status,i.asset,i.category,d.action FROM jobs j JOIN incidents i ON i.id=j.incident_id "
-                "JOIN decisions d ON d.id=j.decision_id "
-                "WHERE (j.state='queued' AND j.next_attempt_at<=?) OR (j.state='leased' AND j.lease_until<=?) "
-                "ORDER BY j.next_attempt_at,j.created_at LIMIT 1",
+                if not self._reconcile(db, row, now):
+                    self._bury(db, row, "lease expired on the last attempt", now)
+            while row := db.execute(
+                "SELECT * FROM jobs WHERE (state='queued' AND next_attempt_at<=?) OR (state='leased' AND lease_until<=?) "
+                "ORDER BY next_attempt_at,created_at LIMIT 1",
                 (now, now),
-            ).fetchone()
-            if not row:
+            ).fetchone():
+                incident = self._get(db, row["incident_id"])
+                problem = self._approval_problem(db, row, incident, now)
+                if problem is None:
+                    found = self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"])
+                    if "restricted_mode" in found:
+                        return None  # The model is missing. Everything waits, no attempt is used up.
+                    if found:
+                        problem = f"today's policy does not allow it ({', '.join(found)})"
+                    elif self._decision(db, row)["policy_fingerprint"] != self.gate.fingerprint:
+                        problem = "the policy changed after the approval"
+                if problem is None:
+                    break
+                if self._reconcile(db, row, now):
+                    continue
+                self._withdraw(db, row, incident, problem, now)
+            if row is None:
                 return None
-            if row["status"] != "approved_for_mock_dispatch" or row["action"] != "approve":
-                self._bury(db, row, "no valid approval", now)
-                return None
-            recovered = row["state"] == "leased"
             attempt = row["attempts"] + 1
             db.execute(
                 "UPDATE jobs SET state='leased',attempts=?,lease_token=?,lease_owner=?,lease_until=?,updated_at=? WHERE id=?",
                 (attempt, token, owner, now + LEASE_SECONDS, now, row["id"]),
             )
-            self._audit(
-                db, row["incident_id"], "job.recovered" if recovered else "job.claimed", owner, {"job_id": row["id"], "attempt": attempt}
-            )
+            event = "job.recovered" if row["state"] == "leased" else "job.claimed"
+            self._audit(db, row["incident_id"], event, owner, {"job_id": row["id"], "attempt": attempt, "decision_id": row["decision_id"]})
             return {
                 "id": row["id"],
                 "incident_id": row["incident_id"],
@@ -392,8 +467,57 @@ class Store:
                 "lease_token": token,
                 "operation_id": row["operation_id"],
                 "attempt": attempt,
-                "payload": {"asset": row["asset"], "category": row["category"], "action": "create_mock_work_order"},
+                "payload": {"asset": incident["asset"], "category": incident["category"], "action": "create_mock_work_order"},
             }
+
+    @staticmethod
+    def _decision(db: sqlite3.Connection, job: sqlite3.Row) -> sqlite3.Row:
+        found: sqlite3.Row = db.execute(
+            "SELECT d.*,u.role AS role_now,u.active FROM decisions d JOIN users u ON u.id=d.actor_id WHERE d.id=?", (job["decision_id"],)
+        ).fetchone()
+        return found
+
+    def _approval_problem(self, db: sqlite3.Connection, job: sqlite3.Row, incident: sqlite3.Row, now: float) -> str | None:
+        """Why this approval no longer counts. Everything here reads only this database."""
+        d = self._decision(db, job)
+        if incident["status"] != "approved_for_mock_dispatch" or d["action"] != "approve" or not incident["approvable"]:
+            return "no valid approval"
+        if d["content_hash"] != content_hash(incident):
+            return "the report changed after the approval"
+        permission = "incident:decide_safety" if incident["required_role"] == "safety_reviewer" else "incident:decide"
+        if not d["active"] or d["role_now"] not in PERMISSIONS[permission]:
+            return "the approver is no longer allowed to approve this"
+        if now - d["created_at"] > APPROVAL_SECONDS:
+            return "the approval is too old"
+        return None
+
+    def still_valid(self, db: sqlite3.Connection, job: dict[str, Any]) -> bool:
+        """Last check, inside the transaction that executes the operation. A worker that lost its lease gets a no."""
+        row, now = self._held(db, job), self.clock()
+        return bool(row and row["lease_until"] > now and self._approval_problem(db, row, self._get(db, row["incident_id"]), now) is None)
+
+    def _reconcile(self, db: sqlite3.Connection, job: sqlite3.Row, now: float) -> bool:
+        """The receiver already executed this operation and only the answer was lost. Record that instead of doing it again."""
+        if not db.execute("SELECT 1 FROM mock_receipts WHERE operation_id=?", (job["operation_id"],)).fetchone():
+            return False
+        db.execute(
+            "UPDATE jobs SET state='delivered',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=? WHERE id=?", (now, job["id"])
+        )
+        self._set_status(db, job["incident_id"], "mock_dispatched", now)
+        self._audit(db, job["incident_id"], "job.reconciled", "worker", {"job_id": job["id"], "operation_id": job["operation_id"]})
+        return True
+
+    def _withdraw(self, db: sqlite3.Connection, job: sqlite3.Row, incident: sqlite3.Row, why: str, now: float) -> None:
+        db.execute(
+            "UPDATE jobs SET state='withdrawn',lease_token=NULL,lease_until=NULL,last_error=?,updated_at=? WHERE id=?",
+            (why, now, job["id"]),
+        )
+        self._audit(
+            db, job["incident_id"], "approval.withdrawn", "policy", {"job_id": job["id"], "decision_id": job["decision_id"], "why": why}
+        )
+        if incident["status"] in ("approved_for_mock_dispatch", "dead_letter"):
+            self._set_status(db, incident["id"], "pending_review", now)
+            self._reassess(db, incident, why, now)
 
     def _held(self, db: sqlite3.Connection, job: dict[str, Any]) -> sqlite3.Row | None:
         """The job row, if this worker still holds the lease. A late worker must not change the outcome."""
@@ -461,10 +585,8 @@ class Store:
         self._set_status(db, row["incident_id"], "dead_letter", now)
         self._audit(db, row["incident_id"], "job.dead_letter", "worker", {"job_id": row["id"], "attempts": row["attempts"], "error": error})
 
-    def redrive(
-        self, actor: Principal, job_id: str, reason: str, blockers: Callable[[str, str, str], list[str]] | None = None
-    ) -> dict[str, Any]:
-        """Give a dead job a new set of attempts. It keeps its approval and its operation ID."""
+    def redrive(self, actor: Principal, job_id: str, reason: str) -> dict[str, Any]:
+        """Give a dead job a new set of attempts. It keeps its operation ID. Its approval is checked again at the next claim."""
         actor.require("jobs:redrive")
         now = self.clock()
         with self.db.write() as db:
@@ -474,7 +596,9 @@ class Store:
             if row["state"] != "dead_letter":
                 raise Conflict("Only dead-letter jobs can be restarted.")
             incident = db.execute("SELECT summary,asset,category FROM incidents WHERE id=?", (row["incident_id"],)).fetchone()
-            if blockers and (found := blockers(incident["summary"], incident["asset"], incident["category"])):
+            if self.gate is None:
+                raise Conflict("Restarting a job needs the current policy.")
+            if found := self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"]):
                 raise Conflict(f"Today's policy does not allow this job to be restarted ({', '.join(found)}).")
             db.execute(
                 "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?",

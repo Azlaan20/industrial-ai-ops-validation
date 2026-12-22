@@ -100,7 +100,8 @@ ROLES = {
 
 @pytest.fixture(scope="session")
 def rules_pipeline():
-    return Pipeline()
+    """The workflow tests use the fast keyword rules. The service itself would refuse every approval in this mode."""
+    return Pipeline(restrict=False)
 
 
 @pytest.fixture

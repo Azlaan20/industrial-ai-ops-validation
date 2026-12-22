@@ -7,7 +7,7 @@ const state = { me: null, ref: null, offset: 0, limit: 15, open: null, view: nul
 
 const LABELS = {
   pending_review: "Waiting for review", approved_for_mock_dispatch: "Approved, dispatch pending", rejected: "Rejected",
-  mock_dispatched: "Mock dispatched", dead_letter: "Dispatch failed", routine_review: "Routine review",
+  mock_dispatched: "Mock dispatched", withdrawn: "Approval withdrawn", dead_letter: "Dispatch failed", routine_review: "Routine review",
   escalated_review: "Escalated review", safety_review: "Safety review", queued: "Waiting", leased: "In progress",
   delivered: "Delivered (mock)", approve: "Approved", reject: "Rejected", correct: "Corrected",
 };
@@ -88,7 +88,7 @@ async function signedIn(me) {
   state.me = me;
   state.ref = await api("/reference");
   $("user").textContent = `${me.username} (${label(me.role)})`;
-  $("mode").textContent = `${state.ref.embedding_model ? "Embedding model + rules" : "Keyword rules only"}, ${state.ref.llm ? "local LLM on" : "local LLM off"}`;
+  $("mode").textContent = `${state.ref.embedding_model ? "Embedding model + rules" : "Assessment model missing, approvals are off"}, ${state.ref.llm ? "local LLM on" : "local LLM off"}`;
   $("assets").replaceChildren(...Object.entries(state.ref.assets).map(([t, type]) => el("option", { value: t }, label(type))));
   $("nav").replaceChildren(...VIEWS.filter(([, , p]) => can(p)).map(([v, text]) => {
     const b = el("button", { type: "button", onclick: () => show(v) }, text); b.prepend(icon(v)); b.dataset.view = v; return b;
@@ -231,7 +231,7 @@ function reviewPart(i) {
     b.disabled = Boolean(disabled); return b;
   };
   return el("div", { class: "review" }, el("div", { class: "actions" }, button("approve", "Approve mock dispatch", "", !i.approvable), button("correct", "Correct", "quiet"), button("reject", "Reject", "danger")),
-    i.approvable ? null : el("p", {}, "Policy does not allow approval. Reject the incident, or correct it if the category or tag is wrong."));
+    i.approvable ? null : el("p", {}, "Policy does not allow approval. Only plain, clear reports can be dispatched. Reject the incident, or correct it if the category or tag is wrong."));
 }
 
 function openDecision(i, action, text) {

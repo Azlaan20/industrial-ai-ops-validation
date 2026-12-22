@@ -59,7 +59,8 @@ def test_safety_incident_needs_the_safety_reviewer(plant):
     for action in ("approve", "reject"):
         assert plant.decide(incident, action, "reviewer").status_code == 403
     assert plant.decide(incident, "correct", "reviewer", category="maintenance").status_code == 403
-    assert plant.decide(incident, "approve", "safety").status_code == 200
+    assert plant.decide(incident, "approve", "safety").status_code == 409, "a safety case is never dispatched"
+    assert plant.decide(incident, "reject", "safety").status_code == 200
 
 
 @pytest.mark.parametrize(
