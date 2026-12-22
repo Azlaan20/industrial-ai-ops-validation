@@ -18,7 +18,6 @@ messages still name old ones.
 
 ## Open
 
-- Merge of pull request 1.
 - Human review of code and labels.
 
 Paid services used: none.

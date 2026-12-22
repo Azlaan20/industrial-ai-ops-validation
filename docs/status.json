@@ -1,6 +1,6 @@
 {
  "updated": "2026-12-22",
- "branch": "phase1/implementation",
+ "branch": "main",
  "decision": "PARTIAL, REVIEW REQUIRED",
  "paid_services": "none",
  "gates": [
@@ -112,16 +112,16 @@
   {
    "id": "P01-G15",
    "requirement": "GitHub repository, pull request, CI",
-   "status": "PARTIAL",
-   "result": "Public repository and pull request 1. CI passes. CodeQL has one finding, explained in SECURITY.md",
-   "evidence": ".github/workflows"
+   "status": "VERIFIED",
+   "result": "Public repository, pull request 1 merged with all 25 checks green. One CodeQL finding dismissed as a false positive, see SECURITY.md",
+   "evidence": ".github/workflows, pull request 1"
   },
   {
    "id": "P01-G16",
    "requirement": "Walkthrough and portfolio entry",
-   "status": "PARTIAL",
-   "result": "Walkthrough and screenshots done. Portfolio entry waits for a public repository",
-   "evidence": "docs/WALKTHROUGH.md"
+   "status": "VERIFIED",
+   "result": "Walkthrough, screenshots and the portfolio page are published",
+   "evidence": "docs/WALKTHROUGH.md, https://azlaan20.github.io/headstarterai.github.io/projects/industrial-ai-ops/"
   },
   {
    "id": "P01-G17",

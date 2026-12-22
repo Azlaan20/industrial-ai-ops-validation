@@ -24,8 +24,8 @@ VERIFIED: run and checked here. IMPLEMENTED: exists, not independently checked. 
 | P01-G12 | 20 or more integration tests, coverage, CI run | VERIFIED | 287 tests, 83 % branches or more in critical modules, on Windows and Linux. All CI jobs pass | docs/TESTING.md, .github/workflows/ci.yml |
 | P01-G13 | Threat model, least privilege, supply chain | PARTIAL | pip-audit and gitleaks clean, one CodeQL finding explained as a false positive. No independent security review | SECURITY.md |
 | P01-G14 | One-command setup, pinned, backup and restore | VERIFIED | Clean clone and restore drill on Windows, clean install and tests on Linux. Containers built and exercised in CI | docs/DEPLOYMENT.md, docs/RUNBOOK.md |
-| P01-G15 | GitHub repository, pull request, CI | PARTIAL | Public repository and pull request 1. CI passes. CodeQL has one finding, explained in SECURITY.md | .github/workflows |
-| P01-G16 | Walkthrough and portfolio entry | PARTIAL | Walkthrough and screenshots done. Portfolio entry waits for a public repository | docs/WALKTHROUGH.md |
+| P01-G15 | GitHub repository, pull request, CI | VERIFIED | Public repository, pull request 1 merged with all 25 checks green. One CodeQL finding dismissed as a false positive, see SECURITY.md | .github/workflows, pull request 1 |
+| P01-G16 | Walkthrough and portfolio entry | VERIFIED | Walkthrough, screenshots and the portfolio page are published | docs/WALKTHROUGH.md, https://azlaan20.github.io/headstarterai.github.io/projects/industrial-ai-ops/ |
 | P01-G17 | CV text and interview guide | IMPLEMENTED | Handed to the owner privately, not part of this repository | not in the repository |
 | P01-G18 | Final report | VERIFIED | This register | docs/STATUS.md, docs/status.json |
 
