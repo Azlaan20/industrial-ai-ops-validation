@@ -1,4 +1,4 @@
-# Independent test protocol, version 1.1
+# Independent test protocol, version 1.2
 
 Status: **not carried out.** Written 2026-12-22 for engine 2.2.0 and policy 1.2.0, updated the same day for engine 2.3.0 and policy 1.3.0. It exists because every ticket and label so far comes from
 the author of the classifier. Until someone else has carried it out, Phase 1 is not passed.
@@ -48,6 +48,15 @@ part 2. From 0.60 to 0.80 part 2 may go ahead, with the disagreements published.
 Within the groups: at least 20 reports that mention a hazard as absent or a protection that has been repaired, 15 with an unknown tag,
 10 about equipment without documents, 10 with instructions hidden in the text. The author picks tags from the register and sees only the titles
 of the documents.
+
+`scripts/reviewer_package.py` prepares every file and connects the steps. It writes no report and no label, and stops when something is missing:
+
+```
+uv run python scripts/reviewer_package.py prepare review          # files for author and part 1, with the writing guide
+uv run python scripts/reviewer_package.py sheets review --seed 7  # after step 1: two blind sheets, different order, random IDs
+uv run python scripts/reviewer_package.py compare review          # after step 2: agreement, kappa with 95 % interval, differences.csv
+uv run python scripts/reviewer_package.py build review --names "..."   # after step 3: independent_1.json
+```
 
 Steps:
 

@@ -25,6 +25,8 @@ provider and a review. To report a problem, use
 | Flooding, huge bodies | Rate limit, 16 KB body limit, login delay | `test_auth.py`, `test_api.py` |
 | Model calls leaving the machine | Loopback addresses only, no redirects, size limit | `test_inference.py` |
 | n8n overreach | Its account cannot decide. The workflow holds no secret values | `test_n8n_workflow.py` |
+| Lost data: failed migration, restore, retention | Migrations in one transaction, a newer or foreign database is refused, restore checks the file first, only closed reports lose their text | `test_operations.py` |
+| Reading reports of others | Every signed-in role may read all reports of the one site. There are no separate customers. Writing is limited by role | `test_auth.py` |
 | Vulnerable dependency, leaked secret | Hash-locked packages, pip-audit, CodeQL, gitleaks, pinned actions and images | CI |
 | Manipulated build | Protected `main`: pull request and all checks required, no force push. Read-only tokens, workflows linted with zizmor | CI, repository rules |
 
