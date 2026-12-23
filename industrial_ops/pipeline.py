@@ -20,7 +20,7 @@ from .policy import POLICY_VERSION, Decision, decide, order_blockers
 from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "3.1.0"
+ENGINE_VERSION = "3.2.0"
 SAFETY_GUIDE, UNCLEAR_PASSAGE = "syn-plant-safety-guide", "M-GEN-02"
 log = logging.getLogger("industrial_ops.pipeline")
 # Everything that decides about a report. A change to any of it means a new assessment.
@@ -30,6 +30,7 @@ _DECIDING = (
     "classifier.py",
     "text.py",
     "models/classifier.json",
+    "models/search_examples.json",
     "knowledge/manifest.json",
     "knowledge/assets.json",
 )
