@@ -15,6 +15,16 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 > **Scope.** A local demonstration on synthetic data. It connects to no plant, sends no messages and must not be used for
 > safety decisions. One of its own accuracy gates is still missed, see below.
 
+## At a glance
+
+| | |
+|---|---|
+| **Goal** | Sort industrial incident reports, quote the matching manual passage and let a person decide |
+| **My role** | Solo project, developed with AI-assisted programming tools |
+| **Result** | Macro-F1 0.849 on 69 unseen synthetic tickets (keyword baseline 0.335) and 14 of 15 safety cases escalated. Both just missed their targets |
+| **What I learned** | Building a web service with FastAPI and connecting it to an n8n workflow |
+| **Technology stack** | Python, FastAPI, SQLite, ONNX Runtime, n8n, Docker |
+
 ## Try it online
 
 The [demo](https://azlaan20.github.io/industrial-ai-ops-validation/) runs entirely in your browser. Pick a role and answer a report with a work order, approve it as the second person, try the same with a
