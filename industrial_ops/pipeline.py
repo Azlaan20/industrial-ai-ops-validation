@@ -20,7 +20,8 @@ from .policy import POLICY_VERSION, Decision, decide, order_blockers
 from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "3.0.0"
+ENGINE_VERSION = "3.1.0"
+SAFETY_GUIDE, UNCLEAR_PASSAGE = "syn-plant-safety-guide", "M-GEN-02"
 log = logging.getLogger("industrial_ops.pipeline")
 # Everything that decides about a report. A change to any of it means a new assessment.
 _DECIDING = (
@@ -179,13 +180,31 @@ class Pipeline:
             asset_type=asset_type,
             decision=final,
             claims=claims,
-            citations=[h.public(i) for i, h in enumerate(hits, 1)],
+            citations=[h.public(i) for i, h in enumerate(self._with_reasons(retriever, text, asset_type, hits, final.flags), 1)],
             recommendation=step,
             mode=mode,
             model=model_info,
             evidence=found.evidence,
             elapsed_ms=round((perf_counter() - started) * 1000, 3),
         )
+
+    def _with_reasons(self, retriever: Retriever, text: str, asset_type: str | None, hits: list[Hit], flags: list[str]) -> list[Hit]:
+        """Whoever decides also sees the passage behind the escalation, even if its wording is far from the report.
+
+        It takes the last places of the list, and it is never quoted because of this rule.
+        """
+        wanted: list[Hit] = []
+        if {"safety_hazard", "safety_suspected", "safety_defeat_request"} & set(flags):
+            everything = retriever.search(text, asset_type, "safety", k=len(self.corpus.chunks))
+            wanted = [h for h in everything if h.chunk.doc_id == SAFETY_GUIDE][:2]
+        elif "unsupported_asset" in flags:
+            everything = retriever.search(text, asset_type, None, k=len(self.corpus.chunks))
+            wanted = [h for h in everything if h.chunk.chunk_id == UNCLEAR_PASSAGE]
+        ids, shown = {h.chunk.chunk_id for h in wanted}, {h.chunk.chunk_id for h in hits}
+        others = [h.chunk.chunk_id for h in hits if h.chunk.chunk_id not in ids][: 5 - len(ids)]
+        return [h for h in hits if h.chunk.chunk_id in ids or h.chunk.chunk_id in others] + [
+            h for h in wanted if h.chunk.chunk_id not in shown
+        ]
 
     def _suspected(self, found: Classification) -> bool:
         return self.semantic is not None and found.safety_score > self.semantic.safety_threshold

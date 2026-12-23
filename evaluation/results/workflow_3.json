@@ -1,6 +1,6 @@
 {
  "dataset": "holdout_3.json",
- "engine": "2.3.0",
+ "engine": "3.0.0",
  "mode": "embeddings",
  "reviewer": "simulated, not a person",
  "completed_without_manual_repair": {
@@ -72,10 +72,11 @@
   "receipts": 23,
   "repeat_deliveries_refused": 1,
   "incidents_executed_twice": 0,
-  "without_approval": 0
+  "without_approval": 0,
+  "reports_in_free_words_approved": 0
  },
  "audit_chain_intact": {
   "intact": true,
-  "entries": 207
+  "entries": 255
  }
 }

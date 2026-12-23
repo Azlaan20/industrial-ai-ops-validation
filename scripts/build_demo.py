@@ -52,12 +52,12 @@ REPORTS = [
     (
         145,
         "MOTOR-201",
-        "Overload relay trips when the motor starts under load",
+        "Motor cooling slots are full of dust and the bearing hums",
         decided(
             "reviewer",
-            "Cited passage matches the drive fault",
-            ("inspect", "cooling", "intermittent"),
-            "Cooling is a likely cause",
+            "Cited passage names blocked cooling air as a cause",
+            ("inspect", "cooling", "dirt"),
+            "The order fits the report",
             outage=True,
         ),
     ),
@@ -125,6 +125,10 @@ def data():
         }
         for minutes, asset, summary, decision in REPORTS
     ]
+    for r in reports:
+        answered = r["decision"] and r["decision"]["work_order"]
+        if answered and (not r["assessment"]["orderable"] or engine.order_problems(answered, r["asset"])):
+            sys.exit(f"The rules do not allow the prepared work order for: {r['summary']}")
     return {
         "roles": PEOPLE,
         "permissions": {role: sorted(p for p, allowed in PERMISSIONS.items() if role in allowed) for role in ROLES},

@@ -186,7 +186,7 @@ def evidence_is_poor(hits: list[Hit]) -> bool:
 
 
 # A passage is quoted only when it clearly leads the ranking. Otherwise the ranking is shown without claims.
-CLAIM_MARGIN = 0.2
+CLAIM_MARGIN = 0.25
 CLAIM_SIMILARITY = 0.55
 CLAIM_COVERAGE = 0.3
 

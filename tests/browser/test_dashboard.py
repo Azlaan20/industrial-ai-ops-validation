@@ -129,7 +129,7 @@ def test_wrong_password_shows_a_clear_message(service, chromium):
 def test_report_becomes_a_work_order_that_a_second_person_approves(open_as):
     operator = open_as("operator")
     expect(operator.get_by_role("button", name="Jobs")).to_have_count(0)
-    operator.get_by_role("button", name="Report").click()
+    operator.get_by_role("button", name="Report", exact=True).click()
     text = "Pump mechanical seal has a persistent leak since the morning shift"
     operator.get_by_label("Equipment tag", exact=True).fill("PUMP-102")
     operator.get_by_label("What happened").fill(text)

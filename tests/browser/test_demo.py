@@ -143,7 +143,7 @@ def test_tampering_breaks_the_hash_chain(visit):
 
 def test_operator_files_a_prepared_report_and_free_text_is_refused_honestly(visit):
     page = visit("Operator")
-    page.get_by_role("button", name="Report").click()
+    page.get_by_role("button", name="Report", exact=True).click()
     page.get_by_label("Equipment tag", exact=True).fill("PUMP-101")
     page.get_by_label("What happened").fill("Something else entirely happened here")
     page.get_by_role("button", name="Submit report").click()

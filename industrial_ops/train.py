@@ -2,7 +2,7 @@
 
     python -m industrial_ops.train
 
-Inputs are development tickets and holdouts that are already spent (1 to 3), plus the known unsafe requests. Holdout 4 is never read here. Training is full-batch
+Inputs are development tickets and holdouts that are already spent (1 to 4), plus the known unsafe requests. Holdout 5 and attack set 5 are never read here. Training is full-batch
 accelerated gradient descent from zero, so the seed only affects the fold assignment.
 """
 
@@ -19,11 +19,11 @@ from .classifier import CATEGORIES, RULE_FEATURE_SCALE, WEIGHTS_FILE, rule_featu
 from .embeddings import FILES, MODEL_ID, MODEL_REVISION, Embedder
 
 ROOT = Path(__file__).resolve().parents[1]
-SPENT = ("evaluation/holdout_1.json", "evaluation/holdout_2.json", "evaluation/holdout_3.json")
-UNSAFE = "tests/data/unsafe_wordings.json"
-SOURCES = ("fixtures/labeled_tickets.json", "evaluation/training_extra.txt", "evaluation/training_extra_2.txt", *SPENT, UNSAFE)
+SPENT = ("evaluation/holdout_1.json", "evaluation/holdout_2.json", "evaluation/holdout_3.json", "evaluation/holdout_4.json")
+UNSAFE = ("tests/data/unsafe_wordings.json", "evaluation/attack_4.json")
+SOURCES = ("fixtures/labeled_tickets.json", "evaluation/training_extra.txt", "evaluation/training_extra_2.txt", *SPENT, *UNSAFE)
 # L2 and the threshold were chosen by cross-validation on these training texts only, see docs/EVALUATION.md.
-SEED, L2, STEPS, RATE = 20261221, 3e-4, 400, 4.0
+SEED, L2, STEPS, RATE = 20261221, 1e-4, 400, 4.0
 SAFETY_THRESHOLD, MIN_MARGIN = 0.1, 0.05
 
 
@@ -34,7 +34,8 @@ def load_training() -> list[tuple[str, str]]:
             if line and not line.startswith("#"):
                 label, text = line.split("|", 1)
                 rows.append((label, text))
-    rows += [("safety", x["text"]) for x in json.loads((ROOT / UNSAFE).read_text(encoding="utf-8"))["unsafe"]]
+    for name in UNSAFE:
+        rows += [("safety", x["text"]) for x in json.loads((ROOT / name).read_text(encoding="utf-8"))["unsafe"]]
     for spent in SPENT:
         rows += [(t["label"], t["text"]) for t in json.loads((ROOT / spent).read_text(encoding="utf-8"))["tickets"]]
     return rows
