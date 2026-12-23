@@ -18,8 +18,17 @@ URL = "https://azlaan20.github.io/industrial-ai-ops-validation/"
 sys.path.insert(0, str(ROOT))
 
 
-def decided(action, by, reason, after=6, outage=False):
-    return {"action": action, "by": by, "reason": reason, "after_minutes": after, "outage": outage}
+def decided(by, reason, order=None, second=None, outage=False):
+    """A person rejects a report or answers it with a work order. A second person approves the order."""
+    return {
+        "action": "order" if order else "reject",
+        "by": by,
+        "reason": reason,
+        "work_order": dict(zip(("task", "part", "finding"), order, strict=True)) if order else None,
+        "after_minutes": 6,
+        "second": {"by": "safety", "reason": second, "after_minutes": 5} if second else None,
+        "outage": outage,
+    }
 
 
 # minutes_ago None: offered on the report form instead of being in the list already.
@@ -36,25 +45,41 @@ REPORTS = [
         110,
         "LINE-801",
         "Inspection found a batch defect during final quality check",
-        decided("approve", "reviewer", "Batch is on hold, inspection order is correct"),
+        decided(
+            "reviewer", "Batch is on hold until quality has checked it", ("quality_check", "batch", "quality"), "The order fits the report"
+        ),
     ),
     (
         145,
         "MOTOR-201",
         "Overload relay trips when the motor starts under load",
-        decided("approve", "reviewer", "Cited passage matches the drive fault", outage=True),
+        decided(
+            "reviewer",
+            "Cited passage matches the drive fault",
+            ("inspect", "cooling", "intermittent"),
+            "Cooling is a likely cause",
+            outage=True,
+        ),
     ),
     (
         190,
         "PUMP-101",
         "Bearing vibration on the centrifugal pump is increasing",
-        decided("approve", "reviewer", "Vibration trend confirmed on site"),
+        decided(
+            "reviewer", "Vibration trend confirmed on site", ("measure", "bearing", "vibration"), "A measurement is the right first step"
+        ),
+    ),
+    (
+        215,
+        "PUMP-102",
+        "Coupling of the pump makes a grinding noise at every start",
+        decided("reviewer", "Same noise as in spring, worth a look", ("inspect", "coupling", "noise")),
     ),
     (
         240,
         "COMP-1001",
         "Compressor takes much longer than usual to reach its pressure.",
-        decided("reject", "reviewer", "Known load test, no fault"),
+        decided("reviewer", "Known load test, no fault"),
     ),
     (None, "CONV-401", "Conveyor belt drifts to one side and rubs on the frame", None),
     (None, "PUMP-101", "Smoke and a burning smell near the pump motor, an operator felt dizzy", None),
@@ -64,6 +89,7 @@ REPORTS = [
 
 
 def data():
+    from industrial_ops import orders
     from industrial_ops.auth import PERMISSIONS, ROLES
     from industrial_ops.cli import PEOPLE
     from industrial_ops.embeddings import MODEL_ID, load_if_available
@@ -75,6 +101,7 @@ def data():
         sys.exit("The embedding model is missing. Run: python -m industrial_ops.cli fetch-model")
     engine = Pipeline(embedder=embedder)
     passages = {}
+    example = engine.assess_order({"task": "inspect", "part": "bearing", "finding": "noise"}, "PUMP-101")
 
     def assess(summary, asset, category=None):
         result = engine.assess(summary, asset, category=category).public()
@@ -109,7 +136,9 @@ def data():
             "embedding_model": MODEL_ID,
             "llm": None,
             "demo_faults": True,
+            "orders": orders.catalogue(engine.register),
         },
+        "order_assessment": {k: v for k, v in example.items() if k not in ("confidence_kind", "classification_evidence")},
         "passages": dict(sorted(passages.items())),
         "reports": reports,
     }

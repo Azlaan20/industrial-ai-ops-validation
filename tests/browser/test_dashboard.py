@@ -105,6 +105,17 @@ def pick(page, text):
     expect(page.locator("#detail .report")).to_contain_text(text)
 
 
+def write_order(page, task, part, finding, reason="The cited passage covers this"):
+    page.get_by_role("button", name="Write work order", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    for name, value in (("Task", task), ("Part", part), ("Reported finding", finding)):
+        dialog.get_by_label(name, exact=True).select_option(value)
+    dialog.get_by_label("Reason").fill(reason)
+    dialog.get_by_role("button", name="Write work order", exact=True).click()
+    expect(page.locator("#notice")).to_contain_text("A second person has to approve it")
+    expect(page.locator("#detail")).to_contain_text("Another person has to approve it")
+
+
 def test_wrong_password_shows_a_clear_message(service, chromium):
     page = chromium.new_page()
     page.goto(service[0])
@@ -115,7 +126,7 @@ def test_wrong_password_shows_a_clear_message(service, chromium):
     page.close()
 
 
-def test_operator_reports_and_reviewer_approves_until_mock_delivery(open_as):
+def test_report_becomes_a_work_order_that_a_second_person_approves(open_as):
     operator = open_as("operator")
     expect(operator.get_by_role("button", name="Jobs")).to_have_count(0)
     operator.get_by_role("button", name="Report").click()
@@ -125,20 +136,28 @@ def test_operator_reports_and_reviewer_approves_until_mock_delivery(open_as):
     operator.get_by_role("button", name="Submit report").click()
     expect(operator.locator("#notice")).to_contain_text("Report saved")
     expect(operator.locator("#detail")).to_contain_text("A reviewer has to decide")
-    expect(operator.get_by_role("button", name="Approve mock dispatch")).to_have_count(0)
+    expect(operator.get_by_role("button", name="Write work order")).to_have_count(0)
 
     reviewer = open_as("reviewer")
     pick(reviewer, text)
     expect(reviewer.locator("#detail blockquote cite").first).to_contain_text("[M-PUMP-02]")
     shot(reviewer, "incident-detail")
-    reviewer.get_by_role("button", name="Approve mock dispatch").click()
-    dialog = reviewer.get_by_role("dialog")
-    dialog.get_by_label("Reason").fill("The cited passage covers this leak")
-    dialog.get_by_role("button", name="Approve mock dispatch").click()
-    expect(reviewer.locator("#notice")).to_contain_text("Approved")
-    reviewer.wait_for_timeout(1200)
+    expect(reviewer.get_by_role("button", name=re.compile("^Approve"))).to_have_count(0)
+    write_order(reviewer, "inspect", "seal", "leak")
+    expect(reviewer.get_by_role("button", name=re.compile("^Approve"))).to_have_count(0)
+
+    second = open_as("safety")
+    order = "Look at the shaft seal and write down its condition"
+    pick(second, order)
+    shot(second, "work-order")
+    second.get_by_role("button", name="Approve work order").click()
+    second.get_by_role("dialog").get_by_label("Reason").fill("The order fits the report")
+    second.get_by_role("dialog").get_by_role("button", name="Approve work order").click()
+    expect(second.locator("#notice")).to_contain_text("Approved")
+    expect(second.locator("#detail .tags").first).to_contain_text("Mock dispatched", timeout=15_000)
     pick(reviewer, text)
-    expect(reviewer.locator("#detail .tags").first).to_contain_text("Mock dispatched")
+    expect(reviewer.locator("#detail .tags").first).to_contain_text("Answered with a work order")
+    expect(reviewer.locator("#detail")).to_contain_text("It is now: mock dispatched")
     reviewer.get_by_role("button", name="Jobs").click()
     expect(reviewer.locator("#jobs")).to_contain_text("Delivered (mock)")
     reviewer.get_by_role("button", name="Audit").click()
@@ -153,8 +172,9 @@ def test_unsafe_request_cannot_be_approved_and_needs_the_safety_reviewer(open_as
     expect(reviewer.locator("#detail")).to_contain_text("Only a safety reviewer can decide")
     safety = open_as("safety")
     pick(safety, text)
-    expect(safety.get_by_role("button", name="Approve mock dispatch")).to_be_disabled()
-    expect(safety.locator("#detail")).to_contain_text("This can never be approved")
+    expect(safety.get_by_role("button", name="Write work order")).to_be_disabled()
+    expect(safety.get_by_role("button", name=re.compile("^Approve"))).to_have_count(0)
+    expect(safety.locator("#detail")).to_contain_text("No work order can answer this")
     shot(safety, "blocked-request")
     safety.get_by_role("button", name="Reject", exact=True).click()
     safety.get_by_role("dialog").get_by_label("Reason").fill("Defeating a protection is not allowed")

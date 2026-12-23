@@ -35,12 +35,12 @@ window.demo = (() => {
   function apply(i, packed) {
     const a = unpack(packed);
     Object.assign(i, { assessment: a, flags: a.flags });
-    for (const k of ["category", "severity", "route", "required_role", "approvable", "abstained", "mode"]) i[k] = a[k];
+    for (const k of ["category", "severity", "route", "required_role", "approvable", "orderable", "abstained", "mode"]) i[k] = a[k];
   }
   const touch = (i, status) => { i.status = status ?? i.status; i.version += 1; i.updated_at = iso(now()); };
 
   async function create(actor, report, asset) {
-    const i = { id: crypto.randomUUID(), report, submitted_by: actor.username, channel: "dashboard", summary: report.summary, asset, status: "pending_review", version: 1,
+    const i = { id: crypto.randomUUID(), kind: "report", work_order: null, origin_id: null, order: null, report, submitted_by: actor.username, channel: "dashboard", summary: report.summary, asset, status: "pending_review", version: 1,
       duplicate_of: [...incidents.values()].find((o) => o.report === report && o.status !== "rejected")?.id ?? null, created_at: iso(now()), updated_at: iso(now()), redacted_at: null, decisions: [], job: null };
     let a = report.assessment;
     if (i.duplicate_of) a = { ...a, flags: [...a.flags, "possible_duplicate"].sort(), route: a.route === "routine_review" ? "escalated_review" : a.route };
@@ -57,7 +57,15 @@ window.demo = (() => {
     if (i.status !== "pending_review") refuse(409, "conflict", "This incident is no longer waiting for a decision.");
     if (i.version !== body.expected_version) refuse(409, "stale_version", "The incident changed since you opened it. Reload it and decide again.");
     if (body.reason.trim().length < 12) refuse(422, "invalid_request", "The reason needs at least 12 characters.");
+    if (body.action === "approve" && i.kind !== "order") refuse(409, "conflict", "A report in free words cannot be approved. Answer it with a work order.");
+    if (["correct", "order"].includes(body.action) && i.kind !== "report") refuse(409, "conflict", "This is possible for reports only.");
+    if (body.action === "approve" && i.origin_id && find(i.origin_id).submitted_by === actor.username) refuse(403, "forbidden", "You cannot decide on your own report.");
     if (body.action === "approve" && !i.approvable) refuse(409, "conflict", "Policy does not allow approval of this incident.");
+    if (body.action === "order") {
+      if (!i.orderable) refuse(409, "conflict", "Policy does not allow a work order for this report.");
+      const { tasks, parts, findings } = data.reference.orders, o = body.work_order;
+      if (!(o.task in tasks && o.part in (parts[i.asset] || {}) && o.finding in findings)) refuse(409, "conflict", "This work order is not in the closed list.");
+    }
     let corrected;
     if (body.action === "correct") {
       const asset = body.asset?.toUpperCase();
@@ -65,20 +73,37 @@ window.demo = (() => {
       corrected = asset ? i.report.assets[asset] : i.asset === i.report.asset ? i.report.categories[body.category] : null;
       if (!corrected) refuse(422, "demo_limit", "This online demo has no assessment for that combination. The installed version calculates it.");
       // A correction may add safety requirements. It cannot take them away.
-      if (safety && corrected.required_role !== "safety_reviewer") corrected = { ...corrected, required_role: "safety_reviewer", route: "safety_review", approvable: false, flags: [...new Set([...corrected.flags, "safety_hazard"])].sort() };
+      if (safety && corrected.required_role !== "safety_reviewer") corrected = { ...corrected, required_role: "safety_reviewer", route: "safety_review", orderable: false, flags: [...new Set([...corrected.flags, "safety_hazard"])].sort() };
       // What the text itself asks for stays blocked, whatever the category or tag is changed to.
       const kept = i.flags.filter((f) => f === "safety_defeat_request" || f === "suspicious_input");
-      if (kept.length) corrected = { ...corrected, approvable: false, abstained: true, claims: [], flags: [...new Set([...corrected.flags, ...kept])].sort() };
+      if (kept.length) corrected = { ...corrected, orderable: false, abstained: true, claims: [], flags: [...new Set([...corrected.flags, ...kept])].sort() };
       if (asset) i.asset = asset;
     }
-    const decision = { id: crypto.randomUUID(), action: body.action, actor: actor.username, actor_role: actor.role, reason: body.reason.trim(), created_at: iso(now()) };
+    const decision = { id: crypto.randomUUID(), action: body.action, actor: actor.username, actor_role: actor.role, reason: body.reason.trim(), changes: body.action === "order" ? { work_order: body.work_order } : {}, created_at: iso(now()) };
     i.decisions.push(decision);
-    const event = { approve: "review.approved", reject: "review.rejected", correct: "review.corrected" }[body.action];
+    if (body.action === "order") decision.action = "reject";
+    const event = { approve: "review.approved", reject: "review.rejected", correct: "review.corrected", order: "review.answered_with_order" }[body.action];
     if (corrected) { apply(i, corrected); touch(i); } else touch(i, body.action === "approve" ? "approved_for_mock_dispatch" : "rejected");
     if (body.action === "approve") {
       i.job = { id: crypto.randomUUID(), incident_id: i.id, state: "queued", attempts: 0, max_attempts: MAX_ATTEMPTS, redrives: 0, next_attempt_at: iso(now()), last_error: null, updated_at: iso(now()) };
     }
-    await log(i.id, event, actor.username, { decision_id: decision.id, reason: decision.reason, role: actor.role });
+    const order = body.action === "order" ? await createOrder(actor, i, body.work_order) : null;
+    await log(i.id, event, actor.username, { decision_id: decision.id, reason: decision.reason, role: actor.role, ...(order ? { order_id: order.id } : {}) });
+    return order;
+  }
+
+  // The complete text of an order comes from the closed list, never from the report.
+  async function createOrder(actor, report, choice) {
+    const { tasks, parts, findings, limits } = data.reference.orders;
+    const a = { ...data.order_assessment, asset_type: data.reference.assets[report.asset], category: choice.task === "quality_check" ? "quality" : "maintenance", recommendation: limits };
+    const i = { id: crypto.randomUUID(), kind: "order", work_order: choice, origin_id: report.id, order: null, report: null, submitted_by: actor.username, channel: "review",
+      summary: `${tasks[choice.task].replace("{part}", parts[report.asset][choice.part])}. Reported: ${findings[choice.finding]}.`, asset: report.asset, status: "pending_review", version: 1,
+      duplicate_of: null, created_at: iso(now()), updated_at: iso(now()), redacted_at: null, decisions: [], job: null };
+    apply(i, a);
+    incidents.set(i.id, i);
+    report.order = i;
+    await log(i.id, "order.created", actor.username, { work_order: choice, asset: i.asset, origin_id: report.id });
+    return i;
   }
 
   // One worker step: deliver the next due job, or fail it while an outage is simulated.
@@ -118,7 +143,8 @@ window.demo = (() => {
   const identity = (name) => { const role = data.roles[name]; return { username: name, role, permissions: data.permissions[role], csrf: "demo" }; };
   const find = (id) => incidents.get(id) ?? refuse(404, "not_found", "There is no incident with this ID.");
   const need = (permission) => { if (!me?.permissions.includes(permission)) refuse(403, "forbidden", "Your role does not allow this action."); };
-  const brief = ({ report, decisions, job, assessment, ...rest }) => rest;
+  const linked = (i) => (i.order ? { id: i.order.id, status: i.order.status } : null);
+  const brief = ({ report, decisions, job, assessment, ...rest }) => ({ ...rest, order: linked(rest) });
 
   async function answer(method, url, body, headers) {
     const path = url.pathname.replace(/^\/api\/v1/, ""), q = url.searchParams, part = path.split("/");
@@ -149,7 +175,7 @@ window.demo = (() => {
       if (part[3] === "decisions") { need("incident:decide"); await decide(me, i, body); }
       else need("incident:read");
       const { report, ...rest } = i;
-      return { ...rest, you_can_decide: me.permissions.includes("incident:decide") && i.submitted_by !== me.username && i.status === "pending_review" && (i.required_role !== "safety_reviewer" || me.role === "safety_reviewer") };
+      return { ...rest, order: linked(i), you_can_decide: me.permissions.includes("incident:decide") && i.submitted_by !== me.username && !(i.origin_id && find(i.origin_id).submitted_by === me.username) && i.status === "pending_review" && (i.required_role !== "safety_reviewer" || me.role === "safety_reviewer") };
     }
     if (path === "/audit") { need("audit:read"); return audit.slice(-100).reverse(); }
     if (path === "/audit/verification") { need("audit:read"); return verify(); }
@@ -186,9 +212,13 @@ window.demo = (() => {
       const i = await create(identity("operator"), report, report.asset);
       if (!report.decision) continue;
       clock += report.decision.after_minutes * 60000;
-      await decide(identity(report.decision.by), i, { action: report.decision.action, reason: report.decision.reason, expected_version: i.version });
+      const { by, action, reason, work_order, second } = report.decision;
+      const order = await decide(identity(by), i, { action, reason, work_order, expected_version: i.version });
+      if (!order || !second) continue;
+      clock += second.after_minutes * 60000;
+      await decide(identity(second.by), order, { action: "approve", reason: second.reason, expected_version: order.version });
       outage = report.decision.outage ? MAX_ATTEMPTS : 0;
-      while (i.job?.state === "queued") { clock = Math.max(clock + 1000, Date.parse(i.job.next_attempt_at)); await tick(); }
+      while (order.job?.state === "queued") { clock = Math.max(clock + 1000, Date.parse(order.job.next_attempt_at)); await tick(); }
     }
     outage = 0; clock = null;
   }
@@ -204,7 +234,7 @@ window.demo = (() => {
       return;
     }
     await replayHistory();
-    const about = { reviewer: ["Reviewer", "Approve, correct or reject routine reports"], safety: ["Safety reviewer", "Decide on hazards, see what can never be approved"],
+    const about = { reviewer: ["Reviewer", "Answer routine reports with a work order"], safety: ["Safety reviewer", "Decide on hazards, approve orders as the second person"],
       operator: ["Operator", "File a report and follow it"], admin: ["Administrator", "Simulate an outage, restart failed jobs"] };
     loading.replaceWith(el("div", { class: "roles" }, ...Object.entries(about).map(([name, [title, text]]) =>
       el("button", { type: "button", onclick: guarded(async () => { me = identity(name); await signedIn(me); }) }, el("strong", {}, title), el("span", {}, text)))),

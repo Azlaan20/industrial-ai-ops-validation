@@ -268,9 +268,13 @@ class Store:
                 "SELECT * FROM jobs WHERE incident_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1", (incident_id,)
             ).fetchone()
             incident["job"] = self._job(job) if job else None
-            order = db.execute("SELECT id,status FROM incidents WHERE origin_id=?", (incident_id,)).fetchone()
-            incident["order"] = dict(order) if order else None
+            incident["order"] = self._order_for(db, incident_id)
         return incident
+
+    @staticmethod
+    def _order_for(db: sqlite3.Connection, report_id: str) -> dict[str, str] | None:
+        order = db.execute("SELECT id,status FROM incidents WHERE origin_id=?", (report_id,)).fetchone()
+        return dict(order) if order else None
 
     def search(self, *, limit: int, offset: int, q: str | None = None, **filters: str | None) -> dict[str, Any]:
         where: list[str] = ["1=1"]
@@ -290,7 +294,10 @@ class Store:
                 f"SELECT * FROM incidents WHERE {clause} ORDER BY created_at DESC, id LIMIT ? OFFSET ?",  # noqa: S608
                 (*args, limit, offset),
             ).fetchall()
-        return {"items": [self._incident(r, full=False) for r in rows], "total": total, "limit": limit, "offset": offset}
+            items = [self._incident(r, full=False) for r in rows]
+            for item in items:
+                item["order"] = self._order_for(db, item["id"])
+        return {"items": items, "total": total, "limit": limit, "offset": offset}
 
     # Decisions
 

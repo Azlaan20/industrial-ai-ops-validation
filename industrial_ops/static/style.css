@@ -178,3 +178,4 @@ dialog::backdrop { background: #0a1014a6; }
   .tile { padding: .7rem .8rem; }
   .steps { font-size: .78rem; }
 }
+.tag.order { font-weight: 600; }

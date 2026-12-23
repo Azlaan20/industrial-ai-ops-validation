@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from run_local import API, N8N, call, login, wait_for
+from run_local import API, N8N, approve, call, login, wait_for
 
 
 def check(secret):
@@ -22,9 +22,9 @@ def check(secret):
     time.sleep(5)
     incident = call("GET", url, headers=reviewer)[1]
     assert incident["status"] == "pending_review", "nothing may move without a person"
-    body = {"action": "approve", "reason": "Smoke test decision by a test identity", "expected_version": incident["version"]}
-    assert call("POST", f"{url}/decisions", body, reviewer)[0] == 200
-    wait_for("mock dispatch", lambda: call("GET", url, headers=reviewer)[1]["status"] == "mock_dispatched", 60)
+    order_id = approve(secret, sent["incident_id"], "bearing", "vibration")
+    order = f"{API}/api/v1/incidents/{order_id}"
+    wait_for("mock dispatch", lambda: call("GET", order, headers=reviewer)[1]["status"] == "mock_dispatched", 60)
     # The last trace proves that the workflow itself saw the result.
     wait_for(
         "the end of the workflow",

@@ -9,7 +9,7 @@ const LABELS = {
   pending_review: "Waiting for review", approved_for_mock_dispatch: "Approved, dispatch pending", rejected: "Rejected",
   mock_dispatched: "Mock dispatched", withdrawn: "Approval withdrawn", dead_letter: "Dispatch failed", routine_review: "Routine review",
   escalated_review: "Escalated review", safety_review: "Safety review", queued: "Waiting", leased: "In progress",
-  delivered: "Delivered (mock)", approve: "Approved", reject: "Rejected", correct: "Corrected",
+  delivered: "Delivered (mock)", approve: "Approved", reject: "Rejected", correct: "Corrected", order: "Work order written", answered: "Answered with a work order",
 };
 const label = (v) => LABELS[v] || String(v).replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const when = (v) => (v ? new Date(v).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not set");
@@ -29,6 +29,9 @@ function icon(name) {
   svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `#i-${name}`);
   svg.append(use); return svg;
 }
+// A report that was answered with a work order is closed, but nobody turned it down.
+const outcome = (i) => (i.order ? "answered" : i.status);
+const kindTag = (i) => (i.kind === "order" ? el("span", { class: "tag order" }, "Work order") : null);
 const tag = (v) => el("span", { class: `tag ${v}` }, label(v));
 
 let noticeTimer;
@@ -88,7 +91,7 @@ async function signedIn(me) {
   state.me = me;
   state.ref = await api("/reference");
   $("user").textContent = `${me.username} (${label(me.role)})`;
-  $("mode").textContent = `${state.ref.embedding_model ? "Embedding model + rules" : "Assessment model missing, approvals are off"}, ${state.ref.llm ? "local LLM on" : "local LLM off"}`;
+  $("mode").textContent = `${state.ref.embedding_model ? "Embedding model + rules" : "Assessment model missing, reports are not turned into orders"}, ${state.ref.llm ? "local LLM on" : "local LLM off"}`;
   $("assets").replaceChildren(...Object.entries(state.ref.assets).map(([t, type]) => el("option", { value: t }, label(type))));
   $("nav").replaceChildren(...VIEWS.filter(([, , p]) => can(p)).map(([v, text]) => {
     const b = el("button", { type: "button", onclick: () => show(v) }, text); b.prepend(icon(v)); b.dataset.view = v; return b;
@@ -118,7 +121,7 @@ async function loadIncidents() {
   $("total").textContent = `(${data.total})`;
   $("list").replaceChildren(...data.items.map((i) => {
     const b = el("button", { type: "button", onclick: guarded(() => openIncident(i.id, true)) },
-      el("strong", {}, i.summary), el("span", { class: "tags" }, tag(i.status), tag(i.route), el("span", { class: `tag ${i.severity}` }, `Severity: ${i.severity}`)),
+      el("strong", {}, i.summary), el("span", { class: "tags" }, kindTag(i), tag(outcome(i)), tag(i.route), el("span", { class: `tag ${i.severity}` }, `Severity: ${i.severity}`)),
       el("span", { class: "hint" }, `${i.asset}, ${when(i.created_at)}`));
     b.dataset.id = i.id;
     if (i.id === state.open) b.setAttribute("aria-current", "true");
@@ -151,7 +154,7 @@ async function loadTiles() {
 }
 
 const MODE_TEXT = {
-  rules: "Keyword rules", embeddings: "Local embedding model with rules", "+llm": "checked quotes from the local LLM",
+  work_order: "Checked against the closed list of work orders", rules: "Keyword rules", embeddings: "Local embedding model with rules", "+llm": "checked quotes from the local LLM",
   "+llm_failed": "local LLM failed, rules used", "+llm_no_valid_claims": "local LLM gave no valid quote, rules used", "+llm_skipped": "local LLM not asked",
 };
 function modeText(mode) {
@@ -162,14 +165,14 @@ const pairs = (items) => el("dl", {}, ...items.flatMap(([k, v]) => [el("dt", {},
 
 // Where the incident stands: reported, assessed, decided, dispatched.
 function progress(i) {
-  const decision = i.decisions.filter((d) => d.action !== "correct").at(-1);
+  const decision = i.decisions.filter((d) => d.action !== "correct").at(-1), order = i.kind === "order";
   const step = (cls, title, text) => el("li", { class: cls }, el("span", { class: "dot" }, cls === "done" ? icon("check") : cls === "stop" ? icon("cross") : null), el("b", {}, title), el("span", {}, text));
   const dispatch = {
     mock_dispatched: ["done", "Delivered (mock)"], dead_letter: ["stop", "Failed, attempts used up"],
-    approved_for_mock_dispatch: ["now", i.job?.attempts ? `Attempt ${i.job.attempts} of ${i.job.max_attempts}` : "Waiting for the worker"], rejected: ["", "Not needed"],
-  }[i.status] || ["", "Needs an approval"];
-  return el("ol", { class: "steps", "aria-label": "Progress" }, step("done", "Reported", when(i.created_at)), step("done", "Assessed", label(i.route)),
-    decision ? step(decision.action === "reject" ? "stop" : "done", "Decision", `${label(decision.action)} by ${decision.actor}`) : step("now", "Decision", i.required_role === "safety_reviewer" ? "Safety reviewer" : "Reviewer"),
+    approved_for_mock_dispatch: ["now", i.job?.attempts ? `Attempt ${i.job.attempts} of ${i.job.max_attempts}` : "Waiting for the worker"], rejected: ["", i.order ? "See the work order" : "Not needed"],
+  }[i.status] || ["", order ? "Needs an approval" : "Needs a work order"];
+  return el("ol", { class: "steps", "aria-label": "Progress" }, step("done", order ? "Written" : "Reported", when(i.created_at)), step("done", order ? "Checked" : "Assessed", order ? "Only choices from the list" : label(i.route)),
+    decision ? step(decision.action === "reject" && !i.order ? "stop" : "done", "Decision", `${label(i.order ? "order" : decision.action)} by ${decision.actor}`) : step("now", "Decision", order ? "A second person" : i.required_role === "safety_reviewer" ? "Safety reviewer" : "Reviewer"),
     step(dispatch[0], "Dispatch", dispatch[1]));
 }
 
@@ -181,20 +184,23 @@ async function openIncident(id, focus = false) {
   } finally { $("detail").removeAttribute("aria-busy"); }
   state.open = id; state.job = i.job && `${i.job.state} ${i.job.attempts}`; state.watch = i.status === "approved_for_mock_dispatch";
   for (const b of $("list").querySelectorAll("button")) b.dataset.id === id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current");
-  const a = i.assessment, redacted = Boolean(i.redacted_at);
+  const a = i.assessment, redacted = Boolean(i.redacted_at), order = i.kind === "order";
+  const jump = (id, text) => el("button", { type: "button", class: "quiet", onclick: guarded(() => openIncident(id, true)) }, text);
   const parts = [
     el("h2", {}, el("span", { class: "tagline" }, i.asset), " ", el("span", { class: "count" }, a.asset_type ? label(a.asset_type) : "")),
     el("p", { class: "report" }, i.summary),
-    el("div", { class: "tags" }, tag(i.status), tag(i.route), el("span", { class: `tag ${i.severity}` }, `Severity: ${i.severity}`), tag(i.category)),
+    el("div", { class: "tags" }, kindTag(i), tag(outcome(i)), tag(i.route), el("span", { class: `tag ${i.severity}` }, `Severity: ${i.severity}`), tag(i.category)),
     progress(i),
   ];
-  if (i.duplicate_of) parts.push(el("p", {}, "This looks like an earlier report. ", el("button", { type: "button", class: "quiet", onclick: guarded(() => openIncident(i.duplicate_of, true)) }, "Open earlier report")));
+  if (i.order) parts.push(el("p", {}, `A work order answers this report. It is now: ${label(i.order.status).toLowerCase()}. `, jump(i.order.id, "Open work order")));
+  if (i.origin_id) parts.push(el("p", {}, "This order answers a report. ", jump(i.origin_id, "Open report")));
+  if (i.duplicate_of) parts.push(el("p", {}, "This looks like an earlier report. ", jump(i.duplicate_of, "Open earlier report")));
   if (!redacted) {
     if (i.status === "pending_review") parts.push(reviewPart(i));
-    parts.push(el("h3", {}, "Recommended next step"), el("p", {}, a.recommendation));
+    parts.push(el("h3", {}, order ? "Limits of every work order" : "Recommended next step"), el("p", {}, a.recommendation));
     if (a.flags.length) parts.push(el("h3", {}, "Why this needs attention"), el("ul", { class: "flags" }, ...a.flags.map((f) => el("li", {}, state.ref.flags[f] || f))));
-    parts.push(el("h3", {}, "What the documents say"));
-    if (a.claims.length) {
+    if (!order) parts.push(el("h3", {}, "What the documents say"));
+    if (order) { /* An order comes from a list. There is nothing to look up. */ } else if (a.claims.length) {
       const titles = Object.fromEntries(a.citations.map((c) => [c.chunk_id, c]));
       parts.push(...a.claims.map((c) => el("blockquote", {}, c.text, el("cite", {}, `${titles[c.chunk_id]?.title || ""}, ${titles[c.chunk_id]?.section || ""} [${c.chunk_id}]`))));
     } else {
@@ -209,10 +215,10 @@ async function openIncident(id, focus = false) {
     }
     parts.push(el("h3", {}, "How this was assessed"), pairs([["Method", modeText(a.mode)],
       ...(a.model.failure ? [["LLM problem", label(a.model.failure)]] : []), ...(a.model.name ? [["LLM", a.model.name]] : []),
-      ["Classification score", `${a.confidence.toFixed(2)} (not a probability)`], ["Versions", `Engine ${a.engine_version}, policy ${a.policy_version}`], ["Received", when(i.created_at)]]));
+      ...(order ? [] : [["Classification score", `${a.confidence.toFixed(2)} (not a probability)`]]), ["Versions", `Engine ${a.engine_version}, policy ${a.policy_version}`], ["Received", when(i.created_at)]]));
   }
   if (i.decisions.length) {
-    parts.push(el("h3", {}, "Decisions"), ...i.decisions.map((d) => el("blockquote", {}, d.reason, el("cite", {}, `${label(d.action)} by ${d.actor} (${label(d.actor_role)}), ${when(d.created_at)}`))));
+    parts.push(el("h3", {}, "Decisions"), ...i.decisions.map((d) => el("blockquote", {}, d.reason, el("cite", {}, `${label(d.changes?.work_order ? "order" : d.action)} by ${d.actor} (${label(d.actor_role)}), ${when(d.created_at)}`))));
   }
   if (i.job) parts.push(el("h3", {}, "Mock dispatch"), pairs([["State", label(i.job.state)], ["Attempts", `${i.job.attempts} of ${i.job.max_attempts}`],
     ...(i.job.state === "queued" ? [["Next attempt", when(i.job.next_attempt_at)]] : []), ...(i.job.last_error ? [["Last error", i.job.last_error]] : [])]));
@@ -222,25 +228,36 @@ async function openIncident(id, focus = false) {
 }
 
 function reviewPart(i) {
-  if (!can("incident:decide")) return el("div", { class: "review" }, el("p", {}, "A reviewer has to decide on this incident."));
+  const order = i.kind === "order", box = (...content) => el("div", { class: "review" }, ...content);
+  if (!can("incident:decide")) return box(el("p", {}, order ? "A second person has to approve this work order." : "A reviewer has to decide on this incident."));
   if (!i.you_can_decide) {
-    return el("div", { class: "review" }, el("p", {}, i.required_role === "safety_reviewer" ? "Only a safety reviewer can decide on this incident." : "You cannot decide on this incident."));
+    return box(el("p", {}, i.required_role === "safety_reviewer" ? "Only a safety reviewer can decide on this incident."
+      : order ? "You wrote this order or the report behind it. Another person has to approve it." : "You cannot decide on this incident."));
   }
   const button = (action, text, cls, disabled) => {
     const b = el("button", { type: "button", class: cls, onclick: () => openDecision(i, action, text) }, text);
     b.disabled = Boolean(disabled); return b;
   };
-  return el("div", { class: "review" }, el("div", { class: "actions" }, button("approve", "Approve mock dispatch", "", !i.approvable), button("correct", "Correct", "quiet"), button("reject", "Reject", "danger")),
-    i.approvable ? null : el("p", {}, "Policy does not allow approval. Only plain, clear reports can be dispatched. Reject the incident, or correct it if the category or tag is wrong."));
+  if (order) return box(el("div", { class: "actions" }, button("approve", "Approve work order", "", !i.approvable), button("reject", "Reject", "danger")));
+  return box(el("div", { class: "actions" }, button("order", "Write work order", "", !i.orderable), button("correct", "Correct", "quiet"), button("reject", "Reject", "danger")),
+    el("p", {}, i.orderable ? "The report itself can never be approved. Its wording is not checked well enough for that, only a work order can go out."
+      : "Policy does not allow a work order for this report. Reject it, or correct it if the category or tag is wrong."));
 }
 
 function openDecision(i, action, text) {
-  const dialog = $("decide");
+  const dialog = $("decide"), lists = state.ref.orders;
   $("decide-title").textContent = text;
   $("decide-info").textContent = `${i.asset}: ${i.summary}`;
   $("correct-fields").hidden = action !== "correct";
+  $("order-fields").hidden = action !== "order";
   $("c-category").replaceChildren(...["maintenance", "quality", "safety", "unknown"].map((c) => el("option", { value: c, ...(c === i.category ? { selected: "" } : {}) }, label(c))));
   $("c-asset").value = i.asset;
+  if (action === "order") {
+    const parts = lists.parts[i.asset] || {}, name = (t) => t.replace(/^./, (c) => c.toUpperCase());
+    for (const [id, choices] of [["o-task", lists.tasks], ["o-part", parts], ["o-finding", lists.findings]]) {
+      $(id).replaceChildren(...Object.entries(choices).map(([v, t]) => el("option", { value: v }, name(t.replace("{part}", "part")))));
+    }
+  }
   $("reason").value = $("decide-error").textContent = "";
   $("decide-submit").textContent = text;
   $("decide-submit").disabled = false;
@@ -252,12 +269,13 @@ function openDecision(i, action, text) {
       if ($("c-asset").value.trim().toUpperCase() !== i.asset) body.asset = $("c-asset").value.trim();
       if (!body.category && !body.asset) { $("decide-error").textContent = "Change the category or the equipment tag."; return; }
     }
+    if (action === "order") body.work_order = { task: $("o-task").value, part: $("o-part").value, finding: $("o-finding").value };
     $("decide-submit").disabled = true;
     try {
-      await api(`/incidents/${i.id}/decisions`, "POST", body);
+      const found = await api(`/incidents/${i.id}/decisions`, "POST", body);
       dialog.close();
-      await Promise.all([loadIncidents(), openIncident(i.id, true)]);
-      notice({ approve: "Approved. The mock dispatch job is waiting.", reject: "Rejected.", correct: "Corrected and assessed again." }[action]);
+      await Promise.all([loadIncidents(), openIncident(found.order?.id || i.id, true)]);
+      notice({ approve: "Approved. The mock dispatch job is waiting.", reject: "Rejected.", correct: "Corrected and assessed again.", order: "Work order written. A second person has to approve it." }[action]);
     } catch (e) {
       $("decide-error").textContent = e.message;
       $("decide-submit").disabled = false;
@@ -281,7 +299,7 @@ async function loadJobs() {
     el("div", { class: "actions" }, openLink(j.incident_id), j.state === "dead_letter" && can("jobs:redrive")
       ? el("button", { type: "button", onclick: guarded(async () => {
         await api(`/jobs/${j.id}/redrive`, "POST", { reason: "Restarted from the dashboard after a failed dispatch" }); await loadJobs(); notice("The job was restarted.");
-      }) }, "Restart job") : null)])) : el("p", { class: "empty" }, "No jobs yet. A job starts when a reviewer approves an incident."));
+      }) }, "Restart job") : null)])) : el("p", { class: "empty" }, "No jobs yet. A job starts when a second person approves a work order."));
 }
 
 function auditTable(rows) {
@@ -338,7 +356,7 @@ $("theme").addEventListener("click", () => {
 });
 $("outage").addEventListener("click", guarded(async () => {
   await api("/demo/fault", "PUT", { mode: "fail", count: 4 });
-  notice("The next four deliveries will fail. Approve an incident as a reviewer to watch it.");
+  notice("The next four deliveries will fail. Approve a work order to watch it.");
 }));
 
 options("f-status", "Any status", ["pending_review", "approved_for_mock_dispatch", "mock_dispatched", "rejected", "dead_letter"]);

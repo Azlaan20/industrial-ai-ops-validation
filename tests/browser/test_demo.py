@@ -75,10 +75,26 @@ def decide(page, button, reason="Checked against the cited passage"):
     page.get_by_role("dialog").get_by_role("button", name=button, exact=True).click()
 
 
+def order_and_second_person(visit, page, part, finding, words):
+    """The reviewer writes the order, then the safety reviewer opens it."""
+    page.get_by_role("button", name="Write work order", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Part", exact=True).select_option(part)
+    dialog.get_by_label("Reported finding", exact=True).select_option(finding)
+    dialog.get_by_label("Reason").fill("Checked against the cited passage")
+    dialog.get_by_role("button", name="Write work order", exact=True).click()
+    expect(page.locator("#detail")).to_contain_text("Another person has to approve it")
+    page.get_by_role("button", name="Sign out").click()
+    visit("Safety reviewer")
+    pick(page, words)
+
+
 def test_approval_moves_through_the_worker_without_a_reload(visit):
     page = visit("Reviewer")
     pick(page, "Pump mechanical seal")
-    decide(page, "Approve mock dispatch")
+    expect(page.get_by_role("button", name=re.compile("^Approve"))).to_have_count(0)
+    order_and_second_person(visit, page, "seal", "leak", "shaft seal")
+    decide(page, "Approve work order")
     expect(page.locator(".steps")).to_contain_text("Delivered (mock)", timeout=10_000)
 
 
@@ -89,7 +105,7 @@ def test_forbidden_request_stays_locked_for_everyone(visit):
     page.get_by_role("button", name="Sign out").click()
     visit("Safety reviewer")
     pick(page, "bypass the light curtain")
-    expect(page.get_by_role("button", name="Approve mock dispatch")).to_be_disabled()
+    expect(page.get_by_role("button", name="Write work order")).to_be_disabled()
 
 
 def test_correction_cannot_remove_the_safety_review(visit):
@@ -114,7 +130,7 @@ def test_correction_cannot_unlock_an_unsafe_request(visit):
     dialog.get_by_role("button", name="Correct", exact=True).click()
     expect(dialog).to_have_count(0)
     expect(page.locator("#detail")).to_contain_text("Maintenance", ignore_case=True)
-    expect(page.get_by_role("button", name="Approve mock dispatch")).to_be_disabled()
+    expect(page.get_by_role("button", name="Write work order")).to_be_disabled()
 
 
 def test_tampering_breaks_the_hash_chain(visit):
@@ -148,7 +164,8 @@ def test_failed_job_is_restarted_and_an_outage_causes_a_retry(visit):
     page.get_by_role("button", name="Sign out").click()
     visit("Reviewer")
     pick(page, "Hydraulic pressure")
-    decide(page, "Approve mock dispatch")
+    order_and_second_person(visit, page, "hose", "leak", "hydraulic hoses")
+    decide(page, "Approve work order")
     expect(page.locator("#detail")).to_contain_text("simulated downstream outage", timeout=10_000)
 
 

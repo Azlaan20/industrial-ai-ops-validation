@@ -64,6 +64,12 @@ def main():
 def run(n8n, home, record):
     import smoke
 
+    sys.path.insert(0, str(ROOT))
+    from industrial_ops import embeddings
+
+    if not embeddings.installed():
+        raise SystemExit("The embedding model is missing. Run: python -m industrial_ops.cli fetch-model")
+
     # The app's own worker is off, so only the workflow can move an approved job.
     app_env = {
         **os.environ,
@@ -71,7 +77,7 @@ def run(n8n, home, record):
         "INDUSTRIAL_OPS_DB": str(home / "app.sqlite3"),
         "INDUSTRIAL_OPS_WORKER_INTERVAL": "0",
         "INDUSTRIAL_OPS_DEMO_FAULTS": "1",
-        "INDUSTRIAL_OPS_RULES_ONLY": "1",
+        "INDUSTRIAL_OPS_EMBEDDING_DIR": str(embeddings.model_dir()),
     }
     cli = [sys.executable, "-m", "industrial_ops.cli"]
     subprocess.run([*cli, "init"], cwd=home, env=app_env, check=True)
@@ -147,10 +153,9 @@ def run_by_hand(n8n, n8n_env, workflow_id, cli, home, app_env, secret):
             flow = subprocess.Popen([n8n, "execute", f"--id={workflow_id}"], env=n8n_env, stdout=flow_log, stderr=flow_log)
             waiting = f"{API}/api/v1/incidents?status=pending_review"
             incident = wait_for("the example report", lambda: call("GET", waiting, headers=reviewer)[1]["items"])[0]
-            body = {"action": "approve", "reason": "Integration run decision by a test identity", "expected_version": incident["version"]}
-            assert call("POST", f"{API}/api/v1/incidents/{incident['id']}/decisions", body, reviewer)[0] == 200
+            order_id = approve(secret, incident["id"], "bearing", "vibration")
             code = flow.wait(60)
-            status = call("GET", f"{API}/api/v1/incidents/{incident['id']}", headers=reviewer)[1]["status"]
+            status = call("GET", f"{API}/api/v1/incidents/{order_id}", headers=reviewer)[1]["status"]
             assert code == 0 and status == "mock_dispatched", (code, status)
         finally:
             app.terminate()
@@ -170,6 +175,26 @@ def login(secret, user):
     with urllib.request.urlopen(request, timeout=30) as response:
         cookie = response.headers["Set-Cookie"].split(";")[0]
         return {"Cookie": cookie, "Origin": API, "X-CSRF-Token": json.loads(response.read())["csrf"]}
+
+
+def approve(secret, incident_id, part, finding):
+    """One person answers the report with a work order, a second person approves the order."""
+    first, second = login(secret, "reviewer"), login(secret, "safety")
+
+    def decide(uid, person, **body):
+        url = f"{API}/api/v1/incidents/{uid}"
+        version = call("GET", url, headers=person)[1]["version"]
+        body |= {"reason": "Integration run decision by a test identity", "expected_version": version}
+        return call("POST", f"{url}/decisions", body, person)
+
+    assert decide(incident_id, first, action="approve")[0] == 409, "a report in free words must not be approvable"
+    status, found = decide(incident_id, first, action="order", work_order={"task": "inspect", "part": part, "finding": finding})
+    assert status == 200, (status, found)
+    order_id = found["order"]["id"]
+    assert decide(order_id, first, action="approve")[0] == 403, "nobody approves an own order"
+    status, found = decide(order_id, second, action="approve")
+    assert status == 200, (status, found)
+    return order_id
 
 
 def scenarios(secret, hook_secret, home, version, app):
@@ -217,18 +242,19 @@ def scenarios(secret, hook_secret, home, version, app):
     first = send("PUMP-101", "Bearing vibration on the centrifugal pump is increasing", "report-0001")
     time.sleep(7)
     assert read(first["incident_id"])["status"] == "pending_review", "nothing may move without a person"
-    decide(first["incident_id"], "approve", "reviewer")
+    order_id = approve(secret, first["incident_id"], "bearing", "vibration")
     ended = execution(first["execution_id"])
-    found = read(first["incident_id"])
+    found = read(order_id)
     assert ended[0] == "success" and found["status"] == "mock_dispatched" and first["review"] == "routine_review"
     note(
-        "report, human approval, mock dispatch",
+        "report, work order by one person, approval by a second, mock dispatch",
         execution_id=first["execution_id"],
         n8n_status=ended[0],
         started=ended[1],
         stopped=ended[2],
-        incident_status=found["status"],
+        order_status=found["status"],
         audit_events=trace(first["incident_id"]),
+        audit_events_of_the_order=trace(order_id),
     )
 
     again = send("PUMP-101", "Bearing vibration on the centrifugal pump is increasing", "report-0001")
@@ -244,9 +270,9 @@ def scenarios(secret, hook_secret, home, version, app):
 
     retry = send("PUMP-102", "Pump mechanical seal has a persistent leak since the morning shift", "report-0003")
     call("PUT", f"{API}/api/v1/demo/fault", {"mode": "fail", "count": 1}, people["admin"])
-    decide(retry["incident_id"], "approve", "reviewer")
+    order_id = approve(secret, retry["incident_id"], "seal", "leak")
     ended = execution(retry["execution_id"])
-    found = read(retry["incident_id"])
+    found = read(order_id)
     assert ended[0] == "success" and found["status"] == "mock_dispatched" and found["job"]["attempts"] == 2
     note("one failed delivery is retried", execution_id=retry["execution_id"], n8n_status=ended[0], attempts=found["job"]["attempts"])
 
