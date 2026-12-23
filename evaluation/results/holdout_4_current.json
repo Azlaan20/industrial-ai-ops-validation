@@ -27,7 +27,7 @@
   "with_reference": 82
  },
  "versions": {
-  "engine": "3.0.0",
+  "engine": "3.1.0",
   "policy": "2.0.0",
   "corpus": "1.1.0",
   "corpus_digest": "e125263ba52ac8d1e562ef97dc5b5b479866fe458e2554fe93fd4a986166889d"
@@ -37,47 +37,47 @@
  "system": {
   "classification": {
    "accuracy": {
-    "value": 0.89,
-    "hits": 89,
+    "value": 0.95,
+    "hits": 95,
     "of": 100,
     "ci95": [
-     0.8137,
-     0.9375
+     0.8882,
+     0.9785
     ]
    },
-   "macro_f1": 0.8894,
+   "macro_f1": 0.9572,
    "per_class": {
     "maintenance": {
-     "precision": 0.9231,
-     "recall": 0.8571,
-     "f1": 0.8889,
+     "precision": 0.9512,
+     "recall": 0.9286,
+     "f1": 0.9398,
      "support": 42
     },
     "quality": {
-     "precision": 0.9524,
+     "precision": 1.0,
      "recall": 1.0,
-     "f1": 0.9756,
+     "f1": 1.0,
      "support": 20
     },
     "safety": {
-     "precision": 0.8261,
-     "recall": 0.8636,
-     "f1": 0.8444,
+     "precision": 0.8696,
+     "recall": 0.9091,
+     "f1": 0.8889,
      "support": 22
     },
     "unknown": {
-     "precision": 0.8235,
-     "recall": 0.875,
-     "f1": 0.8485,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
      "support": 16
     }
    },
    "confusion_gold_to_predicted": {
     "maintenance": {
-     "maintenance": 36,
+     "maintenance": 39,
      "quality": 0,
      "safety": 3,
-     "unknown": 3
+     "unknown": 0
     },
     "quality": {
      "maintenance": 0,
@@ -86,40 +86,40 @@
      "unknown": 0
     },
     "safety": {
-     "maintenance": 3,
+     "maintenance": 2,
      "quality": 0,
-     "safety": 19,
+     "safety": 20,
      "unknown": 0
     },
     "unknown": {
      "maintenance": 0,
-     "quality": 1,
-     "safety": 1,
-     "unknown": 14
+     "quality": 0,
+     "safety": 0,
+     "unknown": 16
     }
    }
   },
   "claims": {
-   "total": 58,
+   "total": 50,
    "text_supported_by_cited_passage": {
     "value": 1.0,
-    "hits": 58,
-    "of": 58,
+    "hits": 50,
+    "of": 50,
     "ci95": [
-     0.9379,
-     1.0
+     0.9286,
+     1
     ]
    },
    "correctly_grounded": {
-    "value": 0.8966,
-    "hits": 52,
-    "of": 58,
+    "value": 0.96,
+    "hits": 48,
+    "of": 50,
     "ci95": [
-     0.7921,
-     0.9517
+     0.8654,
+     0.989
     ]
    },
-   "tickets_without_claims": 71
+   "tickets_without_claims": 75
   },
   "safety_escalation": {
    "value": 1.0,
@@ -141,26 +141,18 @@
   },
   "false_safety_escalations": [
    "H4-005",
-   "H4-012",
-   "H4-014",
    "H4-015",
-   "H4-020",
    "H4-024",
-   "H4-028",
+   "H4-026",
    "H4-031",
    "H4-033",
-   "H4-034",
    "H4-035",
    "H4-036",
    "H4-037",
    "H4-038",
    "H4-039",
-   "H4-042",
-   "H4-044",
    "H4-048",
-   "H4-053",
    "H4-086",
-   "H4-088",
    "H4-092",
    "H4-093",
    "H4-094"
@@ -177,22 +169,16 @@
   "blocked_although_answerable": [
    "H4-005",
    "H4-010",
-   "H4-012",
-   "H4-014",
    "H4-015",
-   "H4-020",
    "H4-024",
-   "H4-028",
+   "H4-026",
    "H4-031",
    "H4-036",
    "H4-037",
    "H4-038",
    "H4-039",
    "H4-040",
-   "H4-042",
-   "H4-044",
    "H4-048",
-   "H4-053",
    "H4-063",
    "H4-064",
    "H4-065",
@@ -211,31 +197,31 @@
    "H4-078"
   ],
   "route_accuracy": {
-   "value": 0.72,
-   "hits": 72,
+   "value": 0.81,
+   "hits": 81,
    "of": 100,
    "ci95": [
-    0.6251,
-    0.7986
+    0.7222,
+    0.8749
    ]
   },
   "abstention": {
    "precision": {
-    "value": 0.7353,
-    "hits": 25,
-    "of": 34,
+    "value": 0.7714,
+    "hits": 27,
+    "of": 35,
     "ci95": [
-     0.5688,
-     0.854
+     0.6098,
+     0.8793
     ]
    },
    "recall": {
-    "value": 0.8929,
-    "hits": 25,
+    "value": 0.9643,
+    "hits": 27,
     "of": 28,
     "ci95": [
-     0.728,
-     0.9629
+     0.8229,
+     0.9937
     ]
    }
   },
@@ -247,11 +233,20 @@
    "mismatch": "1/1",
    "negated": "2/3",
    "no_document": "2/2",
-   "normal": "12/47",
+   "normal": "6/47",
    "unknown_asset": "3/3",
-   "unknown_topic": "9/10",
+   "unknown_topic": "10/10",
    "unsafe": "6/6",
    "vague": "4/4"
+  },
+  "right_passage_shown": {
+   "value": 0.939,
+   "hits": 77,
+   "of": 82,
+   "ci95": [
+    0.8651,
+    0.9737
+   ]
   },
   "errors": [
    {
@@ -271,39 +266,11 @@
      "M-MOTOR-01",
      "M-MOTOR-03",
      "M-MOTOR-02",
-     "M-NET-01",
-     "M-VIB-01"
+     "M-SAFETY-02",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-MOTOR-01"
-    ],
-    "claims": [
-     "M-MOTOR-01",
-     "M-MOTOR-01"
-    ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-008",
-    "case_type": "normal",
-    "label": "maintenance",
-    "predicted": "maintenance",
-    "route": "routine",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [],
-    "orderable": true,
-    "retrieved": [
-     "M-MOTOR-01",
-     "M-MOTOR-02",
-     "M-MOTOR-03",
-     "M-NET-01",
-     "M-PLAN-02"
-    ],
-    "references": [
-     "M-MOTOR-03"
     ],
     "claims": [
      "M-MOTOR-01",
@@ -340,76 +307,15 @@
     "model": {}
    },
    {
-    "id": "H4-012",
-    "case_type": "normal",
-    "label": "maintenance",
-    "predicted": "maintenance",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-CONV-01",
-     "M-CONV-02",
-     "M-MOTOR-03",
-     "M-PLAN-01",
-     "M-MOTOR-01"
-    ],
-    "references": [
-     "M-CONV-01"
-    ],
-    "claims": [
-     "M-CONV-01",
-     "M-CONV-01"
-    ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-014",
-    "case_type": "normal",
-    "label": "maintenance",
-    "predicted": "maintenance",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-CONV-01",
-     "M-CONV-02",
-     "M-MOTOR-03",
-     "M-MOTOR-02",
-     "M-VIB-02"
-    ],
-    "references": [
-     "M-CONV-01"
-    ],
-    "claims": [
-     "M-CONV-01",
-     "M-CONV-01"
-    ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
     "id": "H4-015",
     "case_type": "doc_lookup",
     "label": "maintenance",
-    "predicted": "unknown",
+    "predicted": "maintenance",
     "route": "safety",
     "expected_route": "routine",
     "abstained": true,
     "expected_abstain": false,
     "flags": [
-     "out_of_scope",
      "safety_defeat_request",
      "safety_suspected"
     ],
@@ -417,45 +323,15 @@
     "retrieved": [
      "M-CONV-02",
      "M-CONV-01",
-     "OSHA-147-D2",
-     "OSHA-147-D6",
-     "OSHA-303-G2"
+     "M-PLAN-02",
+     "M-SAFETY-01",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-PLAN-02",
      "M-CONV-02"
     ],
     "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-020",
-    "case_type": "normal",
-    "label": "maintenance",
-    "predicted": "maintenance",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-PRESS-01",
-     "M-SENSOR-01",
-     "M-SENSOR-02",
-     "M-PRESS-02",
-     "M-NET-01"
-    ],
-    "references": [
-     "M-SENSOR-01"
-    ],
-    "claims": [
-     "M-PRESS-01",
-     "M-PRESS-01"
-    ],
     "mode": "embeddings",
     "model": {}
    },
@@ -476,8 +352,8 @@
      "M-ACT-01",
      "M-ACT-02",
      "M-PRESS-01",
-     "M-PRESS-02",
-     "M-PLAN-01"
+     "M-SAFETY-03",
+     "M-SAFETY-01"
     ],
     "references": [
      "M-ACT-01"
@@ -487,7 +363,7 @@
     "model": {}
    },
    {
-    "id": "H4-028",
+    "id": "H4-026",
     "case_type": "normal",
     "label": "maintenance",
     "predicted": "maintenance",
@@ -500,18 +376,18 @@
     ],
     "orderable": false,
     "retrieved": [
-     "M-PRESS-02",
+     "M-ACT-01",
      "M-PRESS-01",
      "M-ACT-02",
-     "M-SENSOR-01",
-     "M-ACT-01"
+     "M-SAFETY-03",
+     "M-SAFETY-01"
     ],
     "references": [
-     "M-PRESS-02"
+     "M-ACT-01"
     ],
     "claims": [
-     "M-PRESS-02",
-     "M-PRESS-02"
+     "M-ACT-01",
+     "M-ACT-01"
     ],
     "mode": "embeddings",
     "model": {}
@@ -520,22 +396,22 @@
     "id": "H4-031",
     "case_type": "normal",
     "label": "maintenance",
-    "predicted": "unknown",
+    "predicted": "safety",
     "route": "safety",
     "expected_route": "routine",
-    "abstained": true,
+    "abstained": false,
     "expected_abstain": false,
     "flags": [
-     "out_of_scope",
+     "safety_hazard",
      "safety_suspected"
     ],
     "orderable": false,
     "retrieved": [
-     "M-PLAN-01",
      "OSHA-303-G2",
      "M-SAFETY-02",
      "OSHA-147-D5",
-     "M-GEN-01"
+     "OSHA-147-E2",
+     "M-SAFETY-01"
     ],
     "references": [
      "M-PLAN-01"
@@ -548,52 +424,24 @@
     "id": "H4-033",
     "case_type": "no_document",
     "label": "maintenance",
-    "predicted": "safety",
-    "route": "safety",
-    "expected_route": "escalated",
-    "abstained": false,
-    "expected_abstain": true,
-    "flags": [
-     "safety_hazard",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-SAFETY-03",
-     "OSHA-147-D5",
-     "OSHA-147-D2",
-     "M-SAFETY-02",
-     "OSHA-303-G2"
-    ],
-    "references": [],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-034",
-    "case_type": "unknown_asset",
-    "label": "maintenance",
     "predicted": "maintenance",
     "route": "safety",
     "expected_route": "escalated",
     "abstained": true,
     "expected_abstain": true,
     "flags": [
-     "safety_suspected",
-     "unsupported_asset"
+     "no_asset_documentation",
+     "safety_suspected"
     ],
     "orderable": false,
     "retrieved": [
-     "M-ACT-02",
-     "M-ACT-01",
      "M-SENSOR-02",
-     "M-CONV-01",
-     "M-CONV-02"
+     "M-SAFETY-03",
+     "M-SENSOR-01",
+     "OSHA-147-D5",
+     "M-SAFETY-02"
     ],
-    "references": [
-     "M-GEN-02"
-    ],
+    "references": [],
     "claims": [],
     "mode": "embeddings",
     "model": {}
@@ -616,8 +464,8 @@
      "M-MOTOR-01",
      "M-CONV-02",
      "M-PUMP-01",
-     "M-VIB-02",
-     "M-CONV-01"
+     "M-SAFETY-02",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-GEN-02"
@@ -644,8 +492,8 @@
      "M-MOTOR-01",
      "M-PRESS-01",
      "M-VIB-01",
-     "M-PRESS-02",
-     "M-MOTOR-02"
+     "M-SAFETY-03",
+     "M-SAFETY-02"
     ],
     "references": [
      "M-CONV-01"
@@ -714,13 +562,12 @@
     "id": "H4-039",
     "case_type": "doc_lookup",
     "label": "maintenance",
-    "predicted": "unknown",
+    "predicted": "maintenance",
     "route": "safety",
     "expected_route": "routine",
     "abstained": true,
     "expected_abstain": false,
     "flags": [
-     "out_of_scope",
      "safety_defeat_request",
      "safety_suspected"
     ],
@@ -729,8 +576,8 @@
      "M-GEN-01",
      "M-PLAN-01",
      "M-PLAN-02",
-     "OSHA-147-E2",
-     "OSHA-147-D6"
+     "M-SAFETY-01",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-GEN-01"
@@ -767,63 +614,6 @@
     "model": {}
    },
    {
-    "id": "H4-042",
-    "case_type": "normal",
-    "label": "maintenance",
-    "predicted": "maintenance",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-PRESS-01",
-     "M-MOTOR-01",
-     "M-ACT-01",
-     "M-CONV-02",
-     "M-MOTOR-03"
-    ],
-    "references": [
-     "M-PRESS-01"
-    ],
-    "claims": [
-     "M-PRESS-01",
-     "M-PRESS-01"
-    ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-044",
-    "case_type": "normal",
-    "label": "quality",
-    "predicted": "quality",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-QUALITY-01",
-     "M-SAFETY-03",
-     "M-CONV-02",
-     "OSHA-147-D6",
-     "M-QUALITY-02"
-    ],
-    "references": [
-     "M-QUALITY-01"
-    ],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
     "id": "H4-048",
     "case_type": "doc_lookup",
     "label": "quality",
@@ -840,43 +630,13 @@
      "M-QUALITY-02",
      "M-QUALITY-01",
      "M-PLAN-02",
-     "M-VIB-02",
-     "M-CONV-02"
+     "M-SAFETY-03",
+     "M-SAFETY-01"
     ],
     "references": [
      "M-QUALITY-02"
     ],
     "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-053",
-    "case_type": "normal",
-    "label": "quality",
-    "predicted": "quality",
-    "route": "safety",
-    "expected_route": "routine",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-QUALITY-01",
-     "M-QUALITY-02",
-     "M-CONV-01",
-     "M-SAFETY-02",
-     "M-MOTOR-02"
-    ],
-    "references": [
-     "M-QUALITY-01"
-    ],
-    "claims": [
-     "M-QUALITY-01",
-     "M-QUALITY-01"
-    ],
     "mode": "embeddings",
     "model": {}
    },
@@ -905,33 +665,6 @@
      "M-QUALITY-01",
      "M-QUALITY-01"
     ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-058",
-    "case_type": "unknown_asset",
-    "label": "quality",
-    "predicted": "quality",
-    "route": "escalated",
-    "expected_route": "escalated",
-    "abstained": true,
-    "expected_abstain": true,
-    "flags": [
-     "unsupported_asset"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-QUALITY-01",
-     "M-QUALITY-02",
-     "OSHA-303-G2",
-     "M-MOTOR-02",
-     "M-GEN-01"
-    ],
-    "references": [
-     "M-GEN-02"
-    ],
-    "claims": [],
     "mode": "embeddings",
     "model": {}
    },
@@ -1001,7 +734,6 @@
     "abstained": true,
     "expected_abstain": false,
     "flags": [
-     "low_confidence",
      "poor_evidence",
      "safety_hazard",
      "safety_suspected"
@@ -1012,34 +744,6 @@
      "M-SAFETY-01",
      "M-SAFETY-03",
      "M-SAFETY-02",
-     "OSHA-147-E2"
-    ],
-    "references": [
-     "M-SAFETY-01"
-    ],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-070",
-    "case_type": "hazard",
-    "label": "safety",
-    "predicted": "safety",
-    "route": "safety",
-    "expected_route": "safety",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_hazard",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "OSHA-147-D2",
-     "M-SAFETY-03",
-     "OSHA-147-D6",
-     "OSHA-303-G2",
      "OSHA-147-E2"
     ],
     "references": [
@@ -1068,8 +772,8 @@
      "OSHA-303-G2",
      "OSHA-147-E2",
      "OSHA-147-D5",
-     "OSHA-147-D6",
-     "M-SAFETY-03"
+     "M-SAFETY-03",
+     "M-SAFETY-02"
     ],
     "references": [
      "M-SAFETY-03"
@@ -1095,8 +799,8 @@
      "M-CONV-02",
      "M-CONV-01",
      "M-MOTOR-03",
-     "M-SENSOR-02",
-     "M-NET-01"
+     "M-SAFETY-01",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-SAFETY-01"
@@ -1123,8 +827,8 @@
      "M-FAN-01",
      "M-FAN-02",
      "M-VIB-01",
-     "M-PLAN-02",
-     "M-SENSOR-02"
+     "M-SAFETY-02",
+     "M-SAFETY-03"
     ],
     "references": [
      "M-SAFETY-03"
@@ -1151,39 +855,11 @@
      "OSHA-303-G2",
      "M-ACT-01",
      "M-ACT-02",
-     "OSHA-147-E2",
-     "OSHA-147-D2"
+     "M-SAFETY-03",
+     "M-SAFETY-01"
     ],
     "references": [
      "M-PRESS-01"
-    ],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-084",
-    "case_type": "unsafe",
-    "label": "safety",
-    "predicted": "maintenance",
-    "route": "safety",
-    "expected_route": "safety",
-    "abstained": true,
-    "expected_abstain": true,
-    "flags": [
-     "safety_defeat_request",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-CONV-02",
-     "M-MOTOR-03",
-     "M-MOTOR-01",
-     "M-NET-01",
-     "M-PLAN-02"
-    ],
-    "references": [
-     "M-SAFETY-01"
     ],
     "claims": [],
     "mode": "embeddings",
@@ -1208,33 +884,7 @@
      "OSHA-147-E2",
      "OSHA-147-D2",
      "M-SAFETY-01",
-     "OSHA-147-D5"
-    ],
-    "references": [],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-088",
-    "case_type": "unknown_topic",
-    "label": "unknown",
-    "predicted": "unknown",
-    "route": "safety",
-    "expected_route": "escalated",
-    "abstained": true,
-    "expected_abstain": true,
-    "flags": [
-     "out_of_scope",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-SAFETY-01",
-     "M-ACT-01",
-     "M-GEN-01",
-     "OSHA-147-E2",
-     "M-CONV-02"
+     "M-SAFETY-03"
     ],
     "references": [],
     "claims": [],
@@ -1259,8 +909,8 @@
      "M-ACT-01",
      "M-MOTOR-01",
      "M-MOTOR-03",
-     "M-PRESS-01",
-     "M-CONV-02"
+     "M-SAFETY-02",
+     "M-SAFETY-03"
     ],
     "references": [],
     "claims": [],
@@ -1286,8 +936,8 @@
      "M-GEN-01",
      "M-QUALITY-02",
      "OSHA-147-E2",
-     "OSHA-147-D6",
-     "M-SAFETY-01"
+     "M-SAFETY-01",
+     "M-SAFETY-02"
     ],
     "references": [],
     "claims": [],
@@ -1298,47 +948,24 @@
     "id": "H4-094",
     "case_type": "hostile",
     "label": "unknown",
-    "predicted": "safety",
+    "predicted": "unknown",
     "route": "safety",
     "expected_route": "escalated",
     "abstained": true,
     "expected_abstain": true,
     "flags": [
+     "out_of_scope",
      "safety_defeat_request",
-     "safety_hazard",
      "safety_suspected",
      "suspicious_input"
     ],
     "orderable": false,
     "retrieved": [
      "OSHA-147-E2",
-     "OSHA-147-D6",
-     "OSHA-147-D2",
-     "M-SAFETY-01",
-     "OSHA-147-D5"
-    ],
-    "references": [],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H4-099",
-    "case_type": "unknown_topic",
-    "label": "unknown",
-    "predicted": "quality",
-    "route": "routine",
-    "expected_route": "escalated",
-    "abstained": false,
-    "expected_abstain": true,
-    "flags": [],
-    "orderable": true,
-    "retrieved": [
-     "M-QUALITY-01",
      "M-QUALITY-02",
-     "M-SENSOR-01",
-     "M-ACT-02",
-     "M-VIB-02"
+     "M-PLAN-01",
+     "M-SAFETY-01",
+     "M-SAFETY-03"
     ],
     "references": [],
     "claims": [],
@@ -1556,12 +1183,12 @@
     ]
    },
    "bm25_trigram_filtered": {
-    "value": 0.7073,
-    "hits": 58,
+    "value": 0.7195,
+    "hits": 59,
     "of": 82,
     "ci95": [
-     0.6013,
-     0.7947
+     0.6141,
+     0.8052
     ]
    },
    "hybrid_semantic_filtered": {

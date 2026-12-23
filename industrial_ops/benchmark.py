@@ -175,6 +175,9 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
             "prompt_tokens": sum(r["model"].get("prompt_tokens", 0) for r in rows),
             "completion_tokens": sum(r["model"].get("completion_tokens", 0) for r in rows),
         }
+    # What a reviewer really sees: the search result plus the passage behind an escalation.
+    referenced = [r for r in rows if r["references"]]
+    out["right_passage_shown"] = wilson(sum(bool(set(r["references"]) & set(r["retrieved"])) for r in referenced), len(referenced))
     out["errors"] = [
         r
         for r in rows
