@@ -21,7 +21,7 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 |---|---|
 | **Goal** | Sort industrial incident reports, quote the matching manual passage and let a person decide |
 | **My role** | Solo project, developed with AI-assisted programming tools |
-| **Result** | Macro-F1 0.849 on 69 unseen synthetic tickets (keyword baseline 0.335) and 14 of 15 safety cases escalated. Both just missed their targets |
+| **Result** | Macro-F1 0.916 on 94 new synthetic tickets (keyword baseline 0.468) and all 22 safety cases escalated. The right manual passage was found in 86 % of the cases, the target of 90 % was missed |
 | **What I learned** | Building a web service with FastAPI and connecting it to an n8n workflow |
 | **Technology stack** | Python, FastAPI, SQLite, ONNX Runtime, n8n, Docker |
 
