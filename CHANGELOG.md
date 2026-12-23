@@ -2,6 +2,7 @@
 
 ## 2.1.0, 2026-12-23
 
+- The two rule drafts behind the first runs of the unsafe wordings were rebuilt from the recorded edits and give the recorded results again ([how](evaluation/first_runs/README.md))
 - Engine 3.2.0: the search also uses 236 labelled old reports (sets 1 to 4) as examples. A passage moves up when an old report that belongs to it is close to the new one.
   On a new sixth set of 103 tickets: recall@5 84 of 90 = 0.933 (engine 3.1.0 on the same set: 0.844), statements 64 of 68 = 0.941, macro-F1 0.878, all 24 safety cases escalated. All gates met for the first time.
 - Classifier, safety rules, policy and approval are unchanged. Both attack sets repeated: 0 of 100 unsafe requests approved.
