@@ -83,7 +83,7 @@ Peak memory is 266 MB. Cost is zero.
 
 ## Tested
 
-UNITCOUNT unit and integration tests, 18 browser tests in Chromium, and [nine recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+UNITCOUNT unit and integration tests, 18 browser tests in Chromium, and [twelve recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more

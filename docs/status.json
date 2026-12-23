@@ -64,7 +64,7 @@
    "id": "P01-G08",
    "requirement": "n8n workflow run locally",
    "status": "VERIFIED",
-   "result": "Nine scenarios on n8n 2.49.9 with execution IDs",
+   "result": "Twelve scenarios on n8n 2.49.9 with execution IDs, three of them with an interruption",
    "evidence": "docs/n8n_run.json, docs/N8N.md"
   },
   {

@@ -9,6 +9,7 @@
   right. Retrieval missed its gate with 0.859.
 - Fixed: under load a write could fail with an internal error (1 of 2,999 requests). Writers now wait in line, and a busy database answers 503 with a hint to try again.
 - Fixed: a damaged work order in the database no longer makes the page fail.
+- n8n is tested with interruptions: killed while waiting, service restarted, copies at once. Nothing was lost or delivered twice.
 - Dashboard, online demo, n8n workflow and load test use work orders. Policy 2.0.0. Results of 2.3.0 kept in `evaluation/results/engine_2.3.0`.
 
 ## 1.3.0, 2026-12-22

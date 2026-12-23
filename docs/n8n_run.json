@@ -17,38 +17,42 @@
       ]
     },
     {
-      "name": "report, human approval, mock dispatch",
+      "name": "report, work order by one person, approval by a second, mock dispatch",
       "passed": true,
-      "execution_id": "3",
+      "execution_id": "5",
       "n8n_status": "success",
-      "started": "2026-12-21 23:26:26.383",
-      "stopped": "2026-12-21 23:26:38.706",
-      "incident_status": "mock_dispatched",
+      "started": "2026-12-23 05:02:46.615",
+      "stopped": "2026-12-23 05:02:58.749",
+      "order_status": "mock_dispatched",
       "audit_events": [
         "incident.created",
         "workflow.trace",
+        "review.answered_with_order",
+        "workflow.trace"
+      ],
+      "audit_events_of_the_order": [
+        "order.created",
         "review.approved",
         "job.claimed",
-        "job.mock_delivered",
-        "workflow.trace"
+        "job.mock_delivered"
       ]
     },
     {
       "name": "same request_id returns the same incident",
       "passed": true,
-      "execution_id": "4",
+      "execution_id": "6",
       "n8n_status": "success"
     },
     {
       "name": "unsafe request goes to the safety queue and is rejected",
       "passed": true,
-      "execution_id": "5",
+      "execution_id": "7",
       "n8n_status": "success"
     },
     {
       "name": "one failed delivery is retried",
       "passed": true,
-      "execution_id": "6",
+      "execution_id": "8",
       "n8n_status": "success",
       "attempts": 2
     },
@@ -56,6 +60,34 @@
       "name": "reused request_id with other content is refused",
       "passed": true,
       "http": 409
+    },
+    {
+      "name": "n8n is killed while it waits for a person, the approval waits for its return",
+      "passed": true,
+      "execution_id": "10",
+      "n8n_status": "crashed",
+      "second_execution_id": "12",
+      "second_n8n_status": "success",
+      "order_status": "mock_dispatched",
+      "deliveries": 1
+    },
+    {
+      "name": "the service restarts while the workflow waits",
+      "passed": true,
+      "execution_id": "13",
+      "n8n_status": "success",
+      "second_execution_id": "14",
+      "second_n8n_status": "success",
+      "order_status": "mock_dispatched",
+      "deliveries": 1
+    },
+    {
+      "name": "five copies of one report at once",
+      "passed": true,
+      "executions": 5,
+      "n8n_status": "success",
+      "incidents": 1,
+      "deliveries": 1
     },
     {
       "name": "service outage gives the caller a clear 502 after three tries",
@@ -72,5 +104,19 @@
       "incident_status": "mock_dispatched"
     }
   ],
+  "reconciliation": {
+    "n8n_executions": {
+      "crashed": 1,
+      "error": 1,
+      "success": 17
+    },
+    "service_records": {
+      "mock_dispatched": 6,
+      "rejected": 7
+    },
+    "records_delivered_once": 6,
+    "records_delivered_more_than_once": 0,
+    "records_still_open": 0
+  },
   "credentials_absent_from_logs_and_record": true
 }
