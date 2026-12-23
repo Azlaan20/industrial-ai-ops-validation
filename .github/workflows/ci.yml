@@ -116,7 +116,7 @@ jobs:
         run: | # zizmor: ignore[adhoc-packages]
           node --version
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/n8n" "n8n@$(cat n8n/VERSION)"
-      - name: Nine scenarios against the running service
+      - name: Twelve scenarios against the running service
         run: uv run --frozen python n8n/run_local.py --n8n "$RUNNER_TEMP/n8n/node_modules/.bin/n8n" --record n8n_run.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: n8n-run, path: n8n_run.json }

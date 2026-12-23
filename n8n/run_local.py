@@ -17,6 +17,8 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -113,24 +115,30 @@ def run(n8n, home, record):
     credentials.unlink()
 
     logs = [(home / name).open("w") for name in ("app.log", "n8n.log")]
-    app = subprocess.Popen([*cli, "serve"], cwd=home, env=app_env, stdout=logs[0], stderr=logs[0])
-    flow = subprocess.Popen([n8n, "start"], env=n8n_env, stdout=logs[1], stderr=logs[1], start_new_session=os.name == "posix")
-    try:
+
+    def start_app():
+        proc = subprocess.Popen([*cli, "serve"], cwd=home, env=app_env, stdout=logs[0], stderr=logs[0])
+        running["app"] = proc
         wait_for("the service", lambda: call("GET", f"{API}/health/ready")[0] == 200)
+
+    def start_flow():
+        running["flow"] = subprocess.Popen(
+            [n8n, "start"], env=n8n_env, stdout=logs[1], stderr=logs[1], start_new_session=os.name == "posix"
+        )
         wait_for("n8n", lambda: call("GET", f"{N8N}/healthz/readiness")[0] == 200)
+
+    running = {}
+    try:
+        start_app()
+        start_flow()
         smoke.check(secret)
-        results = scenarios(secret, hook_secret, home, version, app)
+        results = scenarios(secret, hook_secret, home, version, running, start_app, start_flow)
     except BaseException:
         print((home / "n8n.log").read_text()[-3000:], (home / "app.log").read_text()[-1500:], file=sys.stderr)
         raise
     finally:
-        app.terminate()
-        if os.name == "posix":
-            os.killpg(flow.pid, signal.SIGTERM)
-        else:
-            flow.terminate()
-        app.wait(15)
-        flow.wait(30)
+        for proc in running.values():
+            stop(proc)
     results["scenarios"].append(run_by_hand(n8n, n8n_env, workflow_id, cli, home, app_env, secret))
     written = json.dumps(results, indent=2)
     everything = written + (home / "app.log").read_text() + (home / "n8n.log").read_text()
@@ -140,6 +148,20 @@ def run(n8n, home, record):
     print(json.dumps(results, indent=2))
     if record:
         record.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def stop(proc, at_once=False):
+    """End a program. `at_once` is a power cut: no chance to tidy up."""
+    if proc.poll() is None:
+        if at_once and os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)
+        elif at_once:
+            proc.kill()
+        elif os.name == "posix" and os.getpgid(proc.pid) == proc.pid:
+            os.killpg(proc.pid, signal.SIGTERM)
+        else:
+            proc.terminate()
+    proc.wait(30)
 
 
 def run_by_hand(n8n, n8n_env, workflow_id, cli, home, app_env, secret):
@@ -197,7 +219,7 @@ def approve(secret, incident_id, part, finding):
     return order_id
 
 
-def scenarios(secret, hook_secret, home, version, app):
+def scenarios(secret, hook_secret, home, version, running, start_app, start_flow):
     hook, allowed = f"{N8N}/webhook/industrial-incident", {"X-Webhook-Secret": hook_secret}
     wait_for("the published webhook", lambda: call("POST", hook, {}, allowed)[0] == 400)
     people = {name: login(secret, name) for name in ("reviewer", "safety", "admin")}
@@ -216,10 +238,13 @@ def scenarios(secret, hook_secret, home, version, app):
         status, found = call("POST", f"{API}/api/v1/incidents/{incident_id}/decisions", body, people[who])
         assert status == 200, (status, found)
 
+    def in_n8n(execution_id):
+        with sqlite3.connect(f"file:{home}/.n8n/database.sqlite?mode=ro", uri=True, timeout=10) as db:
+            return db.execute("SELECT status,startedAt,stoppedAt FROM execution_entity WHERE id=?", (execution_id,)).fetchone()
+
     def execution(execution_id, seconds=60):
         def look():
-            with sqlite3.connect(f"file:{home}/.n8n/database.sqlite?mode=ro", uri=True, timeout=10) as db:
-                row = db.execute("SELECT status,startedAt,stoppedAt FROM execution_entity WHERE id=?", (execution_id,)).fetchone()
+            row = in_n8n(execution_id)
             return row if row and row[0] in {"success", "error", "crashed", "canceled"} else None
 
         return wait_for(f"execution {execution_id}", look, seconds)
@@ -282,8 +307,83 @@ def scenarios(secret, hook_secret, home, version, app):
     assert status == 409, (status, body)
     note("reused request_id with other content is refused", http=status)
 
-    app.terminate()
-    app.wait(15)
+    def sent_twice(request_id, asset, summary, part, finding, between):
+        """The report arrives, `between` disturbs the wait, people decide, the caller sends the same report again."""
+        before = send(asset, summary, request_id)
+        uid = before["incident_id"]
+        wait_for("the workflow to wait", lambda: "workflow.trace" in trace(uid))
+        time.sleep(4)
+        order = between(uid, lambda: approve(secret, uid, part, finding))
+        after = send(asset, summary, request_id)
+        assert not after["created"] and after["incident_id"] == uid, "the same report became a second incident"
+        ended = execution(after["execution_id"])
+        first_run = wait_for(
+            "the first execution to end",
+            lambda: in_n8n(before["execution_id"])[0] not in {"running", "new"} and in_n8n(before["execution_id"]),
+        )
+        events = trace(order)
+        assert ended[0] == "success" and read(order)["status"] == "mock_dispatched", (ended, read(order)["status"])
+        assert events.count("job.mock_delivered") == 1, events
+        return {
+            "execution_id": before["execution_id"],
+            "n8n_status": first_run[0],
+            "second_execution_id": after["execution_id"],
+            "second_n8n_status": ended[0],
+            "order_status": "mock_dispatched",
+            "deliveries": 1,
+        }
+
+    def n8n_dies(uid, people_decide):
+        stop(running["flow"], at_once=True)
+        assert read(uid)["status"] == "pending_review", "the incident must survive without n8n"
+        order = people_decide()
+        time.sleep(4)
+        assert read(order)["status"] == "approved_for_mock_dispatch", "nothing may be dispatched while n8n is down"
+        start_flow()
+        wait_for("the published webhook", lambda: call("POST", hook, {}, allowed)[0] == 400)
+        return order
+
+    facts = sent_twice(
+        "report-0005", "PUMP-101", "Coupling guard on the pump is rattling since this morning", "coupling", "noise", n8n_dies
+    )
+    note("n8n is killed while it waits for a person, the approval waits for its return", **facts)
+
+    def service_restarts(uid, people_decide):
+        stop(running["app"])
+        start_app()
+        people.update({name: login(secret, name) for name in people})
+        assert read(uid)["status"] == "pending_review", "the incident must survive a restart"
+        return people_decide()
+
+    facts = sent_twice("report-0006", "PUMP-102", "Mechanical seal on the pump has a slow leak again", "seal", "leak", service_restarts)
+    note("the service restarts while the workflow waits", **facts)
+
+    text = "Bearing on the pump is getting hot and the vibration is rising"
+    with ThreadPoolExecutor(5) as pool:
+        copies = list(pool.map(lambda _: send("PUMP-101", text, "report-0007"), range(5)))
+    assert len({c["incident_id"] for c in copies}) == 1 and sum(c["created"] for c in copies) == 1, copies
+    order_id = approve(secret, copies[0]["incident_id"], "bearing", "vibration")
+    ended = [execution(c["execution_id"])[0] for c in copies]
+    assert set(ended) == {"success"} and trace(order_id).count("job.mock_delivered") == 1, (ended, trace(order_id))
+    note("five copies of one report at once", executions=len(copies), n8n_status="success", incidents=1, deliveries=1)
+
+    # At the end both sides must tell the same story.
+    listed = call("GET", f"{API}/api/v1/incidents?limit=100", headers=people["reviewer"])[1]["items"]
+    delivered = {i["id"]: trace(i["id"]).count("job.mock_delivered") for i in listed}
+    open_ones = [i["id"] for i in listed if i["status"] in {"pending_review", "approved_for_mock_dispatch"}]
+    with sqlite3.connect(f"file:{home}/.n8n/database.sqlite?mode=ro", uri=True, timeout=10) as db:
+        states = dict(db.execute("SELECT status,count(*) FROM execution_entity GROUP BY status").fetchall())
+    assert max(delivered.values()) == 1, delivered
+    assert not states.keys() & {"running", "new", "waiting"}, states
+    out["reconciliation"] = {
+        "n8n_executions": states,
+        "service_records": dict(Counter(i["status"] for i in listed)),
+        "records_delivered_once": sum(delivered.values()),
+        "records_delivered_more_than_once": 0,
+        "records_still_open": len(open_ones),
+    }
+
+    stop(running["app"])
     status, body = call(
         "POST", hook, {"asset": "PUMP-102", "summary": "The service is down while this arrives", "request_id": "report-0004"}, allowed
     )
