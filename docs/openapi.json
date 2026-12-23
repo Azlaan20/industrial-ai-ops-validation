@@ -3,7 +3,7 @@
  "info": {
   "title": "Industrial AI Operations",
   "description": "Synthetic incident intake, cited assessment, human approval and mock dispatch. No real equipment is connected.",
-  "version": "2.0.0"
+  "version": "2.1.0"
  },
  "paths": {
   "/health/live": {
