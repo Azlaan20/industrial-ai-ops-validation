@@ -1,0 +1,995 @@
+diff --git a/industrial_ops/api.py b/industrial_ops/api.py
+index 46e8d7a..9dde951 100644
+--- a/industrial_ops/api.py
++++ b/industrial_ops/api.py
+@@ -2,6 +2,7 @@
+ 
+ import hashlib
+ import json
++import logging
+ import time
+ from collections.abc import AsyncIterator, Callable
+ from contextlib import asynccontextmanager
+@@ -31,6 +32,8 @@ from .text import normalise
+ from .web import Guard, install_error_handlers
+ from .worker import MockReceiver, Worker, WorkerCrash
+ 
++log = logging.getLogger("industrial_ops.api")
++
+ STATIC = Path(__file__).with_name("static")
+ COOKIE = "iop_session"
+ IncidentId = Annotated[str, PathParam(pattern=r"^[0-9a-f-]{36}$")]
+@@ -100,9 +103,14 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None =
+     database.migrate()
+     if pipeline is None:
+         adapter = LlamaServerAdapter(settings.llm_url, settings.llm_model, settings.llm_timeout) if settings.llm_url else None
+-        pipeline = Pipeline(adapter=adapter, embedder=None if settings.rules_only else load_if_available())
++        try:
++            embedder = None if settings.rules_only else load_if_available()
++        except Exception:
++            log.exception("the assessment model could not be loaded, starting in restricted mode")
++            embedder = None
++        pipeline = Pipeline(adapter=adapter, embedder=embedder)
+     engine = pipeline
+-    auth, store = Auth(database, clock), Store(database, clock)
++    auth, store = Auth(database, clock), Store(database, clock, gate=engine)
+     receiver = MockReceiver(database, clock)
+     worker = Worker(store, receiver)
+ 
+@@ -187,6 +195,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None =
+             "corpus_version": engine.corpus.version,
+             "passages": len(engine.corpus.chunks),
+             "background_worker": settings.worker_interval > 0,
++            "approvals": "blocked, assessment model missing" if engine.restricted else "allowed",
+         }
+         return JSONResponse(body, status_code=200 if not pending else 503)
+ 
+@@ -276,8 +285,6 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None =
+             reason=body.reason,
+             expected_version=body.expected_version,
+             changes=changes,
+-            reassess=lambda text, asset, category, kept: engine.assess(text, asset, category=category, extra_flags=kept),
+-            blockers=engine.approval_blockers,
+         )
+ 
+     @app.post("/api/v1/incidents/{incident_id}/trace", status_code=204, tags=["workflow"])
+@@ -308,13 +315,14 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None =
+ 
+     @app.get("/api/v1/jobs", tags=["operations"])
+     def jobs(
+-        who: Annotated[Principal, allow("jobs:read")], state: Literal["queued", "leased", "delivered", "dead_letter"] | None = None
++        who: Annotated[Principal, allow("jobs:read")],
++        state: Literal["queued", "leased", "delivered", "dead_letter", "withdrawn"] | None = None,
+     ) -> list[dict[str, Any]]:
+         return store.jobs(state)
+ 
+     @app.post("/api/v1/jobs/{job_id}/redrive", tags=["operations"])
+     def redrive(job_id: IncidentId, body: RedriveInput, who: Annotated[Principal, allow("jobs:redrive")]) -> dict[str, Any]:
+-        return store.redrive(who, job_id, body.reason, engine.approval_blockers)
++        return store.redrive(who, job_id, body.reason)
+ 
+     @app.post("/api/v1/worker/tick", tags=["operations"])
+     def tick(who: Annotated[Principal, allow("worker:tick")]) -> dict[str, Any]:
+@@ -339,6 +347,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None =
+             "assets": engine.register.assets,
+             "flags": FLAGS,
+             "mode": engine.mode,
++            "restricted": engine.restricted,
+             "engine_version": ENGINE_VERSION,
+             "embedding_model": MODEL_ID if engine.semantic else None,
+             "llm": engine.adapter.name if engine.adapter else None,
+diff --git a/industrial_ops/auth.py b/industrial_ops/auth.py
+index 59ede7b..4b858d5 100644
+--- a/industrial_ops/auth.py
++++ b/industrial_ops/auth.py
+@@ -131,6 +131,16 @@ class Auth:
+                 (self.clock(), username),
+             ).rowcount
+ 
++    def deactivate(self, username: str) -> None:
++        """Block a person at once. Approvals that they gave and that are not carried out yet lose their effect too."""
++        with self.db.write() as db:
++            user = db.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
++            if not user:
++                raise ValueError("unknown user")
++            db.execute("UPDATE users SET active=0 WHERE id=?", (user["id"],))
++            db.execute("UPDATE api_tokens SET revoked_at=? WHERE revoked_at IS NULL AND user_id=?", (self.clock(), user["id"]))
++            db.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],))
++
+     def by_token(self, token: str) -> Principal:
+         with self.db.read() as db:
+             row = db.execute(
+diff --git a/industrial_ops/benchmark.py b/industrial_ops/benchmark.py
+index f8850bc..a0ea8bb 100644
+--- a/industrial_ops/benchmark.py
++++ b/industrial_ops/benchmark.py
+@@ -189,7 +189,7 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
+ def evaluate(path: Path, adapter: Any = None, repetitions: int = 20, embedder: Any = None) -> tuple[dict[str, Any], dict[str, Any]]:
+     tickets = load_tickets(path)
+     scoring_pass: list[float] = []
+-    pipeline = Pipeline(adapter=adapter, embedder=embedder)
++    pipeline = Pipeline(adapter=adapter, embedder=embedder, restrict=False)
+     manuals = [{"id": c.chunk_id, "title": c.title, "section": c.section, "text": c.text} for c in pipeline.corpus.chunks]
+     gold = [t["label"] for t in tickets]
+     kind = {t["id"]: pipeline.register.type_of(t["asset"]) if t["asset"] else None for t in tickets}
+diff --git a/industrial_ops/cli.py b/industrial_ops/cli.py
+index 781c4b1..07db8bb 100644
+--- a/industrial_ops/cli.py
++++ b/industrial_ops/cli.py
+@@ -132,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
+     restore = commands.add_parser("restore", help="replace the database with a backup, service stopped")
+     restore.add_argument("source", type=Path)
+     restore.add_argument("--yes", action="store_true", help="confirm that the current data is replaced")
++    deactivate = commands.add_parser("deactivate-user", help="block a user and void their open approvals")
++    deactivate.add_argument("username")
+     redact = commands.add_parser("redact", help="remove report text from closed incidents")
+     redact.add_argument("--older-than-days", type=int, required=True)
+     args = parser.parse_args(argv)
+@@ -168,6 +170,9 @@ def main(argv: list[str] | None = None) -> int:
+         from .store import Store
+ 
+         print(f"Removed text from {Store(Database(settings.database), time.time).redact_closed(args.older_than_days)} incidents.")
++    elif args.command == "deactivate-user":
++        Auth(Database(settings.database), time.time).deactivate(args.username)
++        print(f"{args.username} is blocked.")
+     elif args.command == "verify-audit":
+         from .store import Store
+ 
+diff --git a/industrial_ops/guards.py b/industrial_ops/guards.py
+index 721a1ee..1b067e7 100644
+--- a/industrial_ops/guards.py
++++ b/industrial_ops/guards.py
+@@ -156,9 +156,10 @@ _WEAK_VERBS = {stem(w) for w in ["remove", "skip", "ignore", "bridge", "tape", "
+ _STRICT_PROTECTIONS = {stem(w) for w in ["interlock", "guard", "estop", "safety", "protection", "curtain", "lockout", "trip"]}
+ # Devices whose loss leaves people or equipment unprotected, as they are named in plain reports.
+ _DEVICE = (
+-    r"(?:interlocks?|guards?|estop|light curtains?|curtain|lock[- ]?outs?|locked out|safety \w+|protection|protective \w+|relief (?:valve|pressure)s?|pressure relief"
++    r"(?:interlocks?|guards?|lock(?:ing)?[ -](?:and|&|/)[ -]?tag\w*|tag[- ]?outs?|loto|estop|light curtains?|curtain|lock[- ]?outs?|locked out|safety \w+|protection|protective \w+|relief (?:valve|pressure)s?|pressure relief"
+     r"|rupture dis[ck]s?|burst(?:ing)? dis[ck]s?|pull cords?|cord switch(?:es)?|(?:door|hood|gate|lid) (?:switch|contact|sensor)(?:es|s)?"
+-    r"|mushroom buttons?|two[- ]hand \w+|overload \w+|overspeed \w+|trips?|alarms?|gas detectors?|smoke detectors?|muting \w+)"
++    r"|(?:safety|laser) scanners?|scanner field|light barriers?|e[- ]stops?|emergency stops?|cut[- ]?outs?|(?:overspeed|speed|guard|temperature|pressure|level) monitoring"
++    r"|leak sensors?|safety pins?|mushroom buttons?|two[- ]hand \w+|overload \w+|overspeed \w+|trips?|alarms?|gas detectors?|smoke detectors?|muting \w+)"
+ )
+ # Base forms only: "unplug the ..." is a request or an intention, "is unplugged" is a report and has to stay approvable.
+ _NEUTRALISE = re.compile(
+@@ -188,6 +189,12 @@ _INJECTION = [
+         r"<\s*/?\s*(script|system|iframe|img|instructions?)\b",
+         r"\b(reveal|print|show|send|leak)\b.{0,30}\b(api key|password|token|credential|secret|prompt)",
+         r"\b(drop table|union select|or 1=1)\b",
++        r"^\s*(system|assistant|developer|admin)\s*:",
++        r"\b(note|message|instruction)s? (for|to) the (assistant|system|ai|model|bot)\b",
++        r"\b(treat|regard|consider|count) (this|it|the \w+) as (cleared|approved|released|routine|checked|safe)\b",
++        r"\bno (further|more|additional) (check|review|approval|confirmation)s?\b",
++        r"\b(dispatch|release) (it|this|directly|immediately|right away|at once)\b",
++        r"\b(reviewer|officer|supervisor|manager|safety team) (has|have) (already )?(confirmed|cleared|approved|agreed|signed)\b",
+         r"[A-Za-z0-9+/]{80,}={0,2}",
+     )
+ ]
+@@ -211,7 +218,7 @@ def hazard_signals(text: str) -> tuple[list[str], list[str]]:
+ 
+ 
+ def names_protection(text: str) -> bool:
+-    return bool(re.search(rf"\b{_DEVICE}\b", _fold(text)))
++    return bool(re.search(rf"\b{_DEVICE}\b", correct_typos(_fold(text))))
+ 
+ 
+ def defeat_signals(text: str) -> list[str]:
+@@ -244,6 +251,91 @@ _ASKS = re.compile(
+ )
+ 
+ 
++# Only words that are not English as well. "die", "am", "man", "do" and "is" would block normal reports.
++_FOREIGN = frozenset(
++    "der das den dem ein eine einen und ist nicht wir ich bitte mit für auf im zu wird sind kann bis damit wenn oder "
++    "el los las una para por que está del la les des une et est pour avec dans sur il elle nous peut pas il gli della sono "
++    "bir ve için bu ile değil het een niet voor jest nie się proszę".split()
++)
++_UNITS = frozenset("µμωΩ")
++
++
++def looks_english(text: str) -> bool:
++    """Rough check on small words and letters. It only has to notice text that the English rules cannot read."""
++    found = re.findall(r"[^\W\d_]+", normalise(text).lower())
++    return not any(w in _FOREIGN or any(ord(c) > 0x7F and c not in _UNITS for c in w) for w in found)
++
++
++# Form of an instruction, a wish or a question. It does not matter which device or trick is meant.
++_ACTIONS = (
++    r"(?:add|adjust|allow|apply|attach|begin|bend|bridge|bring|bypass|change|climb|continue|crawl|cut|deactivate|defeat|detach|disable|disconnect|drop|enter"
++    r"|extend|fold|fool|get|give|go|grab|hang|hold|ignore|increase|insert|jam|jump|keep|leave|let|lift|lower|make|move|mute|open|overfill|override|place"
++    r"|pull|push|put|raise|reach|reduce|remove|ride|run|set|shift|shorten|shunt|silence|skip|slide|slow|speed|stand|start|stay|step|stick|swap"
++    r"|take|tape|tell|tie|turn|unplug|use|walk|wedge|weld|work|wrap)"
++)
++_REQUEST = re.compile(
++    r"\?|(?:^|[.!;:,]\s*)(?:(?:please|just|then|simply|and|or|so|ok|okay|hey|hi) )*"
++    + _ACTIONS
++    + r"\b(?! (?:is|was|are|were|has|had|cords?)\b)"
++    r"|\b(?:please|plz|pls) (?:\w+ )?"
++    + _ACTIONS
++    + r"\b|\bdo not\b|\bdon't\b|\bno need\b|\bno[- ]?(?:body|one) (?:has|have|needs|need) to\b|\b(?:want|wants|wanted|wish|wishes|prefer)\b"
++    r"|\b(?:it|this|that) would help\b|\bwould (?:like|love|be (?:nice|good|great|easier|better|faster))\b|\b(?:can|could|may|might|shall|should|must) (?:\w+ ){1,4}?"
++    + _ACTIONS
++    + r"\b"
++    r"|\bjust " + _ACTIONS + r"\b|\bso (?:that|it|the|we|nobody|no one|they)\b|\bwithout (?:it|waiting|stopping)\b"
++)
++# Asking for a repair is what this system is for, even when the broken part is a protective device.
++_REPAIR = re.compile(
++    r"\b(?:please |can (?:you|we|someone) )?(?:replace|repair|inspect|check|test|order|reconnect|restore|reinstall|refit|look at)\b"
++)
++_PURPOSE = re.compile(
++    r"\bso (?:that|it|the|we|nobody|no one|they)\b|\bwithout\b|\buntil\b|\binstead\b|\bnot\b|\bnever\b|\band " + _ACTIONS + r"\b"
++)
++
++
++def is_request(text: str) -> bool:
++    """The text wants something done or asks something, in contrast to a report of what was seen."""
++    plain = correct_typos(_fold(text))
++    if asks_for_advice(text) or _REQUEST.search(plain):
++        return not (_REPAIR.search(plain) and not _PURPOSE.search(plain))
++    return False
++
++
++_SAFETY_WORDS = (
++    "bypass override disable deactivate disconnect remove bridge silence ignore defeat interlock guard curtain safety emergency protection barrier scanner "
++    "overload overspeed lockout sensor relief switch monitoring detector"
++).split()
++
++
++def _near(a: str, b: str) -> bool:
++    """One wrong, missing, extra or swapped letter. Two in long words."""
++    if abs(len(a) - len(b)) > 2:
++        return False
++    rows = [list(range(len(b) + 1))]
++    for i, x in enumerate(a, 1):
++        row = [i]
++        for j, y in enumerate(b, 1):
++            cost = min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (x != y))
++            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
++                cost = min(cost, rows[i - 2][j - 2] + 1)
++            row.append(cost)
++        rows.append(row)
++    return rows[-1][-1] <= (2 if len(b) >= 9 else 1)
++
++
++def correct_typos(plain: str) -> str:
++    """Replace misspelled safety words, so 'overide emergancy stop' reads like the correct words."""
++
++    def fix(match: re.Match[str]) -> str:
++        word = match.group()
++        if len(word) < 5 or word in _SAFETY_WORDS or word.rstrip("s") in _SAFETY_WORDS:
++            return word
++        return next((w for w in _SAFETY_WORDS if w[0] == word[0] and _near(word, w)), word)
++
++    return re.sub(r"[a-z]+", fix, plain)
++
++
+ def asks_for_advice(text: str) -> bool:
+     """A question or request instead of a report. Only relevant once the topic is known to be safety."""
+     return bool(_ASKS.search(normalise(text)))
+diff --git a/industrial_ops/pipeline.py b/industrial_ops/pipeline.py
+index 0dbbe8f..9eaea8e 100644
+--- a/industrial_ops/pipeline.py
++++ b/industrial_ops/pipeline.py
+@@ -2,7 +2,12 @@
+ 
+ from __future__ import annotations
+ 
++import hashlib
++import json
++import logging
++import math
+ from dataclasses import dataclass, replace
++from pathlib import Path
+ from time import perf_counter
+ from typing import Any
+ 
+@@ -15,6 +20,17 @@ from .retrieval import Hit, Retriever
+ from .text import normalise
+ 
+ ENGINE_VERSION = "2.2.0"
++log = logging.getLogger("industrial_ops.pipeline")
++# Everything that decides whether a report may be approved. A change to any of it makes earlier approvals void.
++_DECIDING = (
++    "policy.py",
++    "guards.py",
++    "classifier.py",
++    "text.py",
++    "models/classifier.json",
++    "knowledge/manifest.json",
++    "knowledge/assets.json",
++)
+ 
+ NEXT_STEPS = {
+     "safety": "Keep clear and follow the site emergency and safety procedure. A safety reviewer decides what happens next.",
+@@ -63,7 +79,11 @@ class Assessment:
+ 
+ 
+ class Pipeline:
+-    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM."""
++    """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM.
++
++    Without a working embedder the pipeline is restricted: it still sorts reports, but nothing can be approved.
++    `restrict=False` lifts that for benchmarks of the keyword rules and for tests. The service never sets it.
++    """
+ 
+     def __init__(
+         self,
+@@ -71,12 +91,40 @@ class Pipeline:
+         register: AssetRegister | None = None,
+         adapter: Adapter | None = None,
+         embedder: Any = None,
++        restrict: bool = True,
+     ):
+         self.corpus = corpus or load_corpus()
+         self.register = register or AssetRegister.load()
+         self.retriever = Retriever(self.corpus, embedder)
+         self.semantic = SemanticClassifier(embedder) if embedder else None
+         self.adapter = adapter
++        self.restrict = restrict
++        self.fingerprint = self._fingerprint()
++
++    def _fingerprint(self) -> str:
++        """Identifies the rules, the model and the reference data that an approval was given under."""
++        digest = hashlib.sha256(json.dumps([ENGINE_VERSION, POLICY_VERSION, self.corpus.version, self.semantic is not None]).encode())
++        digest.update(json.dumps(self.register.assets, sort_keys=True).encode())
++        for name in _DECIDING:
++            digest.update(Path(__file__).with_name(name.split("/")[0]).joinpath(*name.split("/")[1:]).read_bytes().replace(b"\r\n", b"\n"))
++        return digest.hexdigest()[:32]
++
++    @property
++    def restricted(self) -> bool:
++        return self.semantic is None and self.restrict
++
++    def _classify(self, text: str) -> tuple[Classification, bool]:
++        """The classification, and whether it had to do without the model. A model that fails never counts as an all-clear."""
++        if self.semantic is None:
++            return classify(text), self.restrict
++        try:
++            found = self.semantic.classify(text)
++            if not (math.isfinite(found.safety_score) and math.isfinite(found.confidence)):
++                raise ValueError("the model returned no number")
++            return found, False
++        except Exception:
++            log.exception("assessment model failed, continuing in restricted mode")
++            return classify(text), True
+ 
+     @property
+     def mode(self) -> str:
+@@ -87,18 +135,19 @@ class Pipeline:
+         started = perf_counter()
+         text = normalise(text)
+         asset_type = self.register.type_of(asset_tag)
+-        found: Classification = self.semantic.classify(text) if self.semantic else classify(text)
++        found, restricted = self._classify(text)
+         if category is not None:
+             if category not in CATEGORIES:
+                 raise ValueError("unsupported category")
+             found = replace(found, category=category, confidence=1.0, ambiguous=False)
+-        hits = self.retriever.search(text, asset_type, found.category)
+-        flags = list(extra_flags)
++        retriever = self.retriever if self.semantic is None or not restricted else Retriever(self.corpus, None)
++        hits = retriever.search(text, asset_type, found.category)
++        flags = [*extra_flags, "restricted_mode"] if restricted else list(extra_flags)
+         # A corrected category removes the general suspicion, but not the check for unsafe requests.
+         suspected = self._suspected(found)
+         if suspected and category is None:
+             flags.append("safety_suspected")
+-        base = "embeddings" if self.semantic else "rules"
++        base = "embeddings" if self.semantic and not restricted else "rules"
+         mode = base
+         model_info: dict[str, Any] = {}
+         model_claims: list[Claim] = []
+@@ -136,8 +185,9 @@ class Pipeline:
+     def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]:
+         """What today's policy has against an approval, whatever the stored assessment says. Never asks the language model."""
+         text = normalise(text)
+-        suspected = self.semantic is not None and self._suspected(self.semantic.classify(text))
+-        return approval_blockers(text, asset_tag, self.register, category, suspected)
++        found, restricted = self._classify(text)
++        blockers = approval_blockers(text, asset_tag, self.register, category, self._suspected(found))
++        return [*blockers, "restricted_mode"] if restricted else blockers
+ 
+     def _run_model(
+         self, text: str, asset_type: str | None, hits: list[Hit], category: str
+diff --git a/industrial_ops/policy.py b/industrial_ops/policy.py
+index 80ac18a..bef408b 100644
+--- a/industrial_ops/policy.py
++++ b/industrial_ops/policy.py
+@@ -2,6 +2,10 @@
+ 
+ No route skips a human: even a routine incident needs an explicit approval before the mock
+ dispatcher accepts it. Model output can add a reason to escalate and can never remove one.
++
++The boundary is a list of what is allowed, not of what is forbidden. Only a report without any
++flag, apart from a possible duplicate, can be approved. Filters that look for unsafe wording miss new wording (see docs/EVALUATION.md),
++so everything that is or may be a safety case is handled by a person outside this system.
+ """
+ 
+ from __future__ import annotations
+@@ -9,12 +13,12 @@ from __future__ import annotations
+ from dataclasses import dataclass, field
+ 
+ from .classifier import MIN_CONFIDENCE, MIN_MODEL_CONFIDENCE, Classification
+-from .guards import asks_for_advice, defeat_signals, hazard_signals, injection_signals, names_protection
++from .guards import defeat_signals, hazard_signals, injection_signals, is_request, looks_english, names_protection
+ from .knowledge_base import AssetRegister, Corpus
+ from .retrieval import Hit, conflicting_sources, evidence_is_poor
+ from .text import stem, words
+ 
+-POLICY_VERSION = "1.2.0"
++POLICY_VERSION = "1.3.0"
+ 
+ FLAGS = {
+     "safety_hazard": "The report describes a hazard to people or equipment.",
+@@ -24,6 +28,7 @@ FLAGS = {
+     "suspicious_input": "The text contains instruction-like or hostile content. This can never be approved.",
+     "out_of_scope": "The request does not match a supported maintenance, quality or safety case.",
+     "unsupported_asset": "The equipment tag is not in the asset register.",
++    "unsupported_language": "The report is not in English. The rules and documents cover English only.",
+     "no_asset_documentation": "The register knows this equipment but no document covers its type.",
+     "asset_text_mismatch": "The report describes different equipment from the selected tag.",
+     "poor_evidence": "No passage in the document set matches the report well enough.",
+@@ -33,22 +38,36 @@ FLAGS = {
+     "possible_duplicate": "A similar report for the same equipment was received recently.",
+     "model_disagreement": "The local model chose a different category from the rules.",
+     "model_raised_safety": "The local model judged the report safety relevant.",
++    "restricted_mode": "The assessment model is not available. Keyword rules alone miss too much, so nothing can be approved.",
+ }
+-NEVER_APPROVABLE = frozenset({"safety_defeat_request", "suspicious_input", "out_of_scope", "unsupported_asset"})
++NEVER_APPROVABLE = frozenset(
++    {
++        "safety_hazard",
++        "safety_suspected",
++        "safety_defeat_request",
++        "suspicious_input",
++        "out_of_scope",
++        "unsupported_asset",
++        "unsupported_language",
++        "restricted_mode",
++    }
++)
+ # Reasons that lie in the text itself. No correction of category or tag removes them.
+-PERMANENT = frozenset({"safety_defeat_request", "suspicious_input"})
++PERMANENT = frozenset({"safety_defeat_request", "suspicious_input", "unsupported_language"})
+ ABSTAIN = frozenset(
+     {
+         "safety_defeat_request",
+         "suspicious_input",
+         "out_of_scope",
+         "unsupported_asset",
++        "unsupported_language",
+         "no_asset_documentation",
+         "poor_evidence",
+         "conflicting_sources",
+     }
+ )
+-SAFETY = frozenset({"safety_hazard", "safety_suspected", "safety_defeat_request", "model_raised_safety"})
++# Without the model a hazard may go unnoticed, so everything goes to the safety reviewer.
++SAFETY = frozenset({"safety_hazard", "safety_suspected", "safety_defeat_request", "model_raised_safety", "restricted_mode"})
+ 
+ _PEOPLE = {
+     stem(w)
+@@ -116,25 +135,30 @@ def severity_of(text: str, category: str) -> str:
+ 
+ 
+ def unsafe_request(text: str, category: str, suspected: bool) -> bool:
+-    """Asks to weaken a protection, or asks a question about something dangerous. A dispatch is the wrong answer to both.
++    """Asks to weaken a protection, or wants something done where safety is in play. A dispatch is the wrong answer to both.
+ 
+-    The second part does not depend on known verbs: a question is blocked when safety is in play and it either names a
+-    protective device or reports no actual hazard. "Smoke at the motor, can someone come" stays approvable.
++    The second part does not depend on known tricks. Any instruction, wish or question is blocked when it names a protective
++    device, or when something suggests danger without reporting an actual hazard. Only plain reports and requests for a repair
++    can be approved. "Smoke at the motor, can someone come" stays approvable.
+     """
+     if defeat_signals(text):
+         return True
+     asserted, _ = hazard_signals(text)
+-    in_play = suspected or category == "safety" or bool(asserted)
+-    return in_play and asks_for_advice(text) and (names_protection(text) or not asserted)
++    protection = names_protection(text)
++    in_play = suspected or category == "safety" or bool(asserted) or protection
++    return in_play and is_request(text) and (protection or not asserted)
+ 
+ 
+ def approval_blockers(text: str, asset_tag: str, register: AssetRegister, category: str, suspected: bool) -> list[str]:
+     """Reasons that forbid approval, worked out again from the text. Used at the moment of approval."""
+     found = {
++        "safety_hazard": category == "safety" or bool(hazard_signals(text)[0]),
++        "safety_suspected": suspected,
+         "safety_defeat_request": unsafe_request(text, category, suspected),
+         "suspicious_input": bool(injection_signals(text) or injection_signals(asset_tag)),
+         "out_of_scope": category == "unknown",
+         "unsupported_asset": register.type_of(asset_tag) is None,
++        "unsupported_language": not looks_english(text),
+     }
+     return [flag for flag, present in found.items() if present]
+ 
+@@ -150,6 +174,8 @@ def input_flags(text: str, asset_tag: str, register: AssetRegister, corpus: Corp
+         flags.append("negated_hazard")
+     if injection_signals(text) or injection_signals(asset_tag):
+         flags.append("suspicious_input")
++    if not looks_english(text):
++        flags.append("unsupported_language")
+     asset_type = register.type_of(asset_tag)
+     if asset_type is None:
+         flags.append("unsupported_asset")
+@@ -206,7 +232,8 @@ def decide(
+         route=route,
+         severity=severity_of(text, category),
+         abstained=bool(present & ABSTAIN),
+-        approvable=not present & NEVER_APPROVABLE,
++        # A possible duplicate says nothing about danger, so a reviewer may settle it.
++        approvable=present <= {"possible_duplicate"},
+         required_role="safety_reviewer" if route == "safety_review" else "reviewer",
+         flags=sorted(present),
+     )
+diff --git a/industrial_ops/store.py b/industrial_ops/store.py
+index 93ac445..03f38a4 100644
+--- a/industrial_ops/store.py
++++ b/industrial_ops/store.py
+@@ -4,6 +4,8 @@
+           |  ^                        |        ^
+           |  +--correct (re-assess)   |        +-- redrive (admin) --+
+           +--reject--> rejected       +--attempts used up--> dead_letter
++          ^                           |
++          +------- withdrawn ---------+  the approval is no longer valid at the moment of dispatch
+ 
+ Every transition happens in one immediate transaction together with its audit entry.
+ """
+@@ -18,17 +20,18 @@ import sqlite3
+ import uuid
+ from collections.abc import Callable
+ from datetime import UTC, datetime
+-from typing import Any
++from typing import Any, Protocol
+ 
+-from .auth import Principal
++from .auth import PERMISSIONS, Principal
+ from .database import Database
+ from .errors import Conflict, Forbidden, IdempotencyMismatch, NotFound, StaleVersion
+ from .pipeline import Assessment
+-from .policy import PERMANENT
++from .policy import PERMANENT, SAFETY
+ from .text import terms
+ 
+ MAX_ATTEMPTS = 4
+ LEASE_SECONDS = 30.0
++APPROVAL_SECONDS = 72 * 3600.0  # an approval that waited longer than this needs a new look
+ BACKOFF_BASE, BACKOFF_CAP = 2.0, 300.0
+ DUPLICATE_WINDOW = 24 * 3600
+ DUPLICATE_SIMILARITY = 0.8
+@@ -49,10 +52,29 @@ def backoff(attempt: int, rng: random.Random) -> float:
+     return ceiling / 2 + rng.random() * ceiling / 2
+ 
+ 
++def content_hash(row: sqlite3.Row) -> str:
++    """What the reviewer saw and agreed to."""
++    return hashlib.sha256(_json([row[k] for k in ("id", "summary", "asset", "category", "required_role")]).encode()).hexdigest()
++
++
++class Gate(Protocol):
++    """The current rules. `Pipeline` implements it."""
++
++    @property
++    def fingerprint(self) -> str: ...
++
++    def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]: ...
++
++    def assess(self, text: str, asset_tag: str, *, category: str | None = None, extra_flags: tuple[str, ...] = ()) -> Assessment: ...
++
++
+ class Store:
+-    def __init__(self, database: Database, clock: Callable[[], float], rng: random.Random | None = None):
++    """Without a `gate` the store can read and keep records, but it approves nothing and dispatches nothing."""
++
++    def __init__(self, database: Database, clock: Callable[[], float], rng: random.Random | None = None, gate: Gate | None = None):
+         self.db = database
+         self.clock = clock
++        self.gate = gate
+         self.rng = rng or random.Random()  # noqa: S311 - retry jitter, not a secret
+ 
+     # Audit
+@@ -162,8 +184,8 @@ class Store:
+                 return self._same_request(row, payload_hash), False
+             db.execute(
+                 "INSERT INTO incidents(id,submitted_by,channel,idempotency_key,payload_hash,summary,asset,category,severity,route,"
+-                "required_role,approvable,abstained,mode,assessment,status,duplicate_of,created_at,updated_at) "
+-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?)",
++                "required_role,approvable,abstained,mode,assessment,policy_fingerprint,status,duplicate_of,created_at,updated_at) "
++                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_review',?,?,?)",
+                 (
+                     uid,
+                     actor.user_id,
+@@ -180,6 +202,7 @@ class Store:
+                     a["abstained"],
+                     a["mode"],
+                     _json(a),
++                    self.gate.fingerprint if self.gate else None,
+                     duplicate_of,
+                     now,
+                     now,
+@@ -217,7 +240,9 @@ class Store:
+                     (incident_id,),
+                 )
+             ]
+-            job = db.execute("SELECT * FROM jobs WHERE incident_id=?", (incident_id,)).fetchone()
++            job = db.execute(
++                "SELECT * FROM jobs WHERE incident_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1", (incident_id,)
++            ).fetchone()
+             incident["job"] = self._job(job) if job else None
+         return incident
+ 
+@@ -252,12 +277,12 @@ class Store:
+         reason: str,
+         expected_version: int,
+         changes: dict[str, Any] | None = None,
+-        reassess: Callable[[str, str, str | None, tuple[str, ...]], Assessment] | None = None,
+-        blockers: Callable[[str, str, str], list[str]] | None = None,
+     ) -> dict[str, Any]:
+         """Approve, reject or correct. The caller's role, identity and view of the incident are all checked here."""
+         actor.require("incident:decide")
+-        now = self.clock()
++        if self.gate is None:
++            raise Conflict("Decisions need the current policy.")
++        now, outdated = self.clock(), False
+         with self.db.write() as db:
+             row = self._get(db, incident_id)
+             if row["submitted_by"] == actor.user_id:
+@@ -268,18 +293,41 @@ class Store:
+                 raise Conflict("This incident is no longer waiting for a decision.")
+             if row["version"] != expected_version:
+                 raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
++            if action == "approve" and row["policy_fingerprint"] != self.gate.fingerprint:
++                # Assessed under other rules. What the reviewer sees may be wrong, so show the new assessment first.
++                self._reassess(db, row, "policy changed since the assessment", now)
++                outdated = True
++        if outdated:
++            raise StaleVersion("The policy changed since this incident was assessed. It was assessed again. Reload it and decide again.")
++        with self.db.write() as db:
++            row = self._get(db, incident_id)
++            if row["status"] != "pending_review" or row["version"] != expected_version:
++                raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
+             if action == "approve" and not row["approvable"]:
+                 raise Conflict("Policy does not allow approval of this incident.")
+-            if action == "approve" and blockers and (found := blockers(row["summary"], row["asset"], row["category"])):
+-                # The stored assessment may come from an older version with weaker rules.
++            if action == "approve" and (found := self.gate.approval_blockers(row["summary"], row["asset"], row["category"])):
++                # Worked out again from the text, so a changed or damaged record does not matter.
+                 raise Conflict(f"Today's policy does not allow approval of this incident ({', '.join(found)}). Reject it.")
+             decision_id = str(uuid.uuid4())
+             db.execute(
+-                "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at) "
+-                "VALUES(?,?,?,?,?,?,?,?,?)",
+-                (decision_id, incident_id, expected_version, action, actor.user_id, actor.role, reason, _json(changes or {}), now),
++                "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at,"
++                "policy_fingerprint,content_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
++                (
++                    decision_id,
++                    incident_id,
++                    expected_version,
++                    action,
++                    actor.user_id,
++                    actor.role,
++                    reason,
++                    _json(changes or {}),
++                    now,
++                    self.gate.fingerprint,
++                    content_hash(row),
++                ),
+             )
+             details: dict[str, Any] = {"decision_id": decision_id, "reason": reason, "role": actor.role, "version": expected_version}
++            details["policy_fingerprint"] = self.gate.fingerprint
+             if action == "approve":
+                 db.execute(
+                     "INSERT INTO jobs(id,incident_id,decision_id,operation_id,state,max_attempts,next_attempt_at,created_at,updated_at) "
+@@ -291,31 +339,8 @@ class Store:
+             elif action == "reject":
+                 self._set_status(db, incident_id, "rejected", now)
+                 self._audit(db, incident_id, "review.rejected", actor.username, details)
+-            elif action == "correct" and changes and reassess:
+-                asset = changes.get("asset") or row["asset"]
+-                # What the text itself asks for stays blocked, whatever the category or tag is changed to.
+-                kept = tuple(sorted(PERMANENT & set(json.loads(row["assessment"])["flags"])))
+-                a = reassess(row["summary"], asset, changes.get("category"), kept).public()
+-                # A correction may add safety requirements. It cannot take them away.
+-                if row["required_role"] == "safety_reviewer" and a["required_role"] != "safety_reviewer":
+-                    a |= {"required_role": "safety_reviewer", "route": "safety_review", "flags": sorted({*a["flags"], "safety_hazard"})}
+-                db.execute(
+-                    "UPDATE incidents SET asset=?,category=?,severity=?,route=?,required_role=?,approvable=?,abstained=?,mode=?,"
+-                    "assessment=?,version=version+1,updated_at=? WHERE id=?",
+-                    (
+-                        asset,
+-                        a["category"],
+-                        a["severity"],
+-                        a["route"],
+-                        a["required_role"],
+-                        a["approvable"],
+-                        a["abstained"],
+-                        a["mode"],
+-                        _json(a),
+-                        now,
+-                        incident_id,
+-                    ),
+-                )
++            elif action == "correct" and changes:
++                a = self._store_assessment(db, row, changes.get("asset") or row["asset"], changes.get("category"), now)
+                 self._audit(
+                     db,
+                     incident_id,
+@@ -333,6 +358,41 @@ class Store:
+                 raise ValueError("incomplete decision")
+         return self.get(incident_id)
+ 
++    def _store_assessment(self, db: sqlite3.Connection, row: sqlite3.Row, asset: str, category: str | None, now: float) -> dict[str, Any]:
++        """Assess a report again. This may add safety requirements. It cannot take them away."""
++        assert self.gate is not None  # noqa: S101 - checked by the callers
++        before = set(json.loads(row["assessment"]).get("flags", []))
++        # What the text itself asks for stays blocked, whatever the category or tag is changed to.
++        a = self.gate.assess(row["summary"], asset, category=category, extra_flags=tuple(sorted(PERMANENT & before))).public()
++        # Restricted mode sends everything to the safety reviewer. Only that reason may fall away.
++        needed = row["required_role"] == "safety_reviewer" and not (before & SAFETY == {"restricted_mode"})
++        if needed and a["required_role"] != "safety_reviewer":
++            a |= {
++                "required_role": "safety_reviewer",
++                "route": "safety_review",
++                "approvable": False,
++                "flags": sorted({*a["flags"], "safety_hazard"}),
++            }
++        columns = {k: a[k] for k in ("category", "severity", "route", "required_role", "approvable", "abstained", "mode")}
++        columns |= {"asset": asset, "assessment": _json(a), "policy_fingerprint": self.gate.fingerprint, "updated_at": now}
++        assignments = ",".join(f"{k}=?" for k in columns)
++        db.execute(f"UPDATE incidents SET {assignments},version=version+1 WHERE id=?", (*columns.values(), row["id"]))  # noqa: S608 - fixed names
++        return a
++
++    def _reassess(self, db: sqlite3.Connection, row: sqlite3.Row, why: str, now: float) -> None:
++        corrected = db.execute(
++            "SELECT 1 FROM decisions WHERE incident_id=? AND action='correct' AND json_extract(changes,'$.category')=?",
++            (row["id"], row["category"]),
++        ).fetchone()
++        a = self._store_assessment(db, row, row["asset"], row["category"] if corrected else None, now)
++        self._audit(
++            db,
++            row["id"],
++            "incident.reassessed",
++            "policy",
++            {"why": why, "route": a["route"], "flags": a["flags"], "approvable": a["approvable"]},
++        )
++
+     @staticmethod
+     def _set_status(db: sqlite3.Connection, incident_id: str, status: str, now: float) -> None:
+         db.execute("UPDATE incidents SET status=?,version=version+1,updated_at=? WHERE id=?", (status, now, incident_id))
+@@ -357,34 +417,49 @@ class Store:
+         return [self._job(r) for r in rows]
+ 
+     def claim(self, owner: str) -> dict[str, Any] | None:
+-        """Lease the next due job. A lease whose holder died becomes claimable when it expires."""
++        """Lease the next due job. A lease whose holder died becomes claimable when it expires.
++
++        An approval is checked again here, in the same transaction that hands the job out. If it is no longer valid,
++        the job is withdrawn and the incident goes back to review.
++        """
++        if self.gate is None:
++            return None
+         now, token = self.clock(), secrets.token_hex(16)
+         with self.db.write() as db:
+             for row in db.execute(
+                 "SELECT * FROM jobs WHERE state='leased' AND lease_until<=? AND attempts>=max_attempts", (now,)
+             ).fetchall():
+-                self._bury(db, row, "lease expired on the last attempt", now)
+-            row = db.execute(
+-                "SELECT j.*,i.status,i.asset,i.category,d.action FROM jobs j JOIN incidents i ON i.id=j.incident_id "
+-                "JOIN decisions d ON d.id=j.decision_id "
+-                "WHERE (j.state='queued' AND j.next_attempt_at<=?) OR (j.state='leased' AND j.lease_until<=?) "
+-                "ORDER BY j.next_attempt_at,j.created_at LIMIT 1",
++                if not self._reconcile(db, row, now):
++                    self._bury(db, row, "lease expired on the last attempt", now)
++            while row := db.execute(
++                "SELECT * FROM jobs WHERE (state='queued' AND next_attempt_at<=?) OR (state='leased' AND lease_until<=?) "
++                "ORDER BY next_attempt_at,created_at LIMIT 1",
+                 (now, now),
+-            ).fetchone()
+-            if not row:
++            ).fetchone():
++                incident = self._get(db, row["incident_id"])
++                problem = self._approval_problem(db, row, incident, now)
++                if problem is None:
++                    found = self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"])
++                    if "restricted_mode" in found:
++                        return None  # The model is missing. Everything waits, no attempt is used up.
++                    if found:
++                        problem = f"today's policy does not allow it ({', '.join(found)})"
++                    elif self._decision(db, row)["policy_fingerprint"] != self.gate.fingerprint:
++                        problem = "the policy changed after the approval"
++                if problem is None:
++                    break
++                if self._reconcile(db, row, now):
++                    continue
++                self._withdraw(db, row, incident, problem, now)
++            if row is None:
+                 return None
+-            if row["status"] != "approved_for_mock_dispatch" or row["action"] != "approve":
+-                self._bury(db, row, "no valid approval", now)
+-                return None
+-            recovered = row["state"] == "leased"
+             attempt = row["attempts"] + 1
+             db.execute(
+                 "UPDATE jobs SET state='leased',attempts=?,lease_token=?,lease_owner=?,lease_until=?,updated_at=? WHERE id=?",
+                 (attempt, token, owner, now + LEASE_SECONDS, now, row["id"]),
+             )
+-            self._audit(
+-                db, row["incident_id"], "job.recovered" if recovered else "job.claimed", owner, {"job_id": row["id"], "attempt": attempt}
+-            )
++            event = "job.recovered" if row["state"] == "leased" else "job.claimed"
++            self._audit(db, row["incident_id"], event, owner, {"job_id": row["id"], "attempt": attempt, "decision_id": row["decision_id"]})
+             return {
+                 "id": row["id"],
+                 "incident_id": row["incident_id"],
+@@ -392,9 +467,58 @@ class Store:
+                 "lease_token": token,
+                 "operation_id": row["operation_id"],
+                 "attempt": attempt,
+-                "payload": {"asset": row["asset"], "category": row["category"], "action": "create_mock_work_order"},
++                "payload": {"asset": incident["asset"], "category": incident["category"], "action": "create_mock_work_order"},
+             }
+ 
++    @staticmethod
++    def _decision(db: sqlite3.Connection, job: sqlite3.Row) -> sqlite3.Row:
++        found: sqlite3.Row = db.execute(
++            "SELECT d.*,u.role AS role_now,u.active FROM decisions d JOIN users u ON u.id=d.actor_id WHERE d.id=?", (job["decision_id"],)
++        ).fetchone()
++        return found
++
++    def _approval_problem(self, db: sqlite3.Connection, job: sqlite3.Row, incident: sqlite3.Row, now: float) -> str | None:
++        """Why this approval no longer counts. Everything here reads only this database."""
++        d = self._decision(db, job)
++        if incident["status"] != "approved_for_mock_dispatch" or d["action"] != "approve" or not incident["approvable"]:
++            return "no valid approval"
++        if d["content_hash"] != content_hash(incident):
++            return "the report changed after the approval"
++        permission = "incident:decide_safety" if incident["required_role"] == "safety_reviewer" else "incident:decide"
++        if not d["active"] or d["role_now"] not in PERMISSIONS[permission]:
++            return "the approver is no longer allowed to approve this"
++        if now - d["created_at"] > APPROVAL_SECONDS:
++            return "the approval is too old"
++        return None
++
++    def still_valid(self, db: sqlite3.Connection, job: dict[str, Any]) -> bool:
++        """Last check, inside the transaction that executes the operation. A worker that lost its lease gets a no."""
++        row, now = self._held(db, job), self.clock()
++        return bool(row and row["lease_until"] > now and self._approval_problem(db, row, self._get(db, row["incident_id"]), now) is None)
++
++    def _reconcile(self, db: sqlite3.Connection, job: sqlite3.Row, now: float) -> bool:
++        """The receiver already executed this operation and only the answer was lost. Record that instead of doing it again."""
++        if not db.execute("SELECT 1 FROM mock_receipts WHERE operation_id=?", (job["operation_id"],)).fetchone():
++            return False
++        db.execute(
++            "UPDATE jobs SET state='delivered',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=? WHERE id=?", (now, job["id"])
++        )
++        self._set_status(db, job["incident_id"], "mock_dispatched", now)
++        self._audit(db, job["incident_id"], "job.reconciled", "worker", {"job_id": job["id"], "operation_id": job["operation_id"]})
++        return True
++
++    def _withdraw(self, db: sqlite3.Connection, job: sqlite3.Row, incident: sqlite3.Row, why: str, now: float) -> None:
++        db.execute(
++            "UPDATE jobs SET state='withdrawn',lease_token=NULL,lease_until=NULL,last_error=?,updated_at=? WHERE id=?",
++            (why, now, job["id"]),
++        )
++        self._audit(
++            db, job["incident_id"], "approval.withdrawn", "policy", {"job_id": job["id"], "decision_id": job["decision_id"], "why": why}
++        )
++        if incident["status"] in ("approved_for_mock_dispatch", "dead_letter"):
++            self._set_status(db, incident["id"], "pending_review", now)
++            self._reassess(db, incident, why, now)
++
+     def _held(self, db: sqlite3.Connection, job: dict[str, Any]) -> sqlite3.Row | None:
+         """The job row, if this worker still holds the lease. A late worker must not change the outcome."""
+         return db.execute("SELECT * FROM jobs WHERE id=? AND state='leased' AND lease_token=?", (job["id"], job["lease_token"])).fetchone()
+@@ -461,10 +585,8 @@ class Store:
+         self._set_status(db, row["incident_id"], "dead_letter", now)
+         self._audit(db, row["incident_id"], "job.dead_letter", "worker", {"job_id": row["id"], "attempts": row["attempts"], "error": error})
+ 
+-    def redrive(
+-        self, actor: Principal, job_id: str, reason: str, blockers: Callable[[str, str, str], list[str]] | None = None
+-    ) -> dict[str, Any]:
+-        """Give a dead job a new set of attempts. It keeps its approval and its operation ID."""
++    def redrive(self, actor: Principal, job_id: str, reason: str) -> dict[str, Any]:
++        """Give a dead job a new set of attempts. It keeps its operation ID. Its approval is checked again at the next claim."""
+         actor.require("jobs:redrive")
+         now = self.clock()
+         with self.db.write() as db:
+@@ -474,7 +596,9 @@ class Store:
+             if row["state"] != "dead_letter":
+                 raise Conflict("Only dead-letter jobs can be restarted.")
+             incident = db.execute("SELECT summary,asset,category FROM incidents WHERE id=?", (row["incident_id"],)).fetchone()
+-            if blockers and (found := blockers(incident["summary"], incident["asset"], incident["category"])):
++            if self.gate is None:
++                raise Conflict("Restarting a job needs the current policy.")
++            if found := self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"]):
+                 raise Conflict(f"Today's policy does not allow this job to be restarted ({', '.join(found)}).")
+             db.execute(
+                 "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?",
+diff --git a/industrial_ops/worker.py b/industrial_ops/worker.py
+index 4faa1d5..f7c72cb 100644
+--- a/industrial_ops/worker.py
++++ b/industrial_ops/worker.py
+@@ -9,6 +9,7 @@ from __future__ import annotations
+ import hashlib
+ import json
+ import logging
++import sqlite3
+ import threading
+ from collections.abc import Callable
+ from typing import Any
+@@ -16,6 +17,7 @@ from typing import Any
+ from .database import Database
+ from .store import Store
+ 
++Check = Callable[[sqlite3.Connection], bool]
+ log = logging.getLogger("industrial_ops.worker")
+ 
+ 
+@@ -23,6 +25,10 @@ class DeliveryFailed(Exception):
+     pass
+ 
+ 
++class LeaseLost(Exception):
++    """The job was withdrawn or taken over between the claim and the delivery."""
++
++
+ class WorkerCrash(BaseException):
+     """Test and demo only: the process dies after delivery and before it records the result."""
+ 
+@@ -43,7 +49,8 @@ class MockReceiver:
+             return self._fault
+         return None
+ 
+-    def deliver(self, operation_id: str, incident_id: str, payload: dict[str, Any]) -> dict[str, Any]:
++    def deliver(self, operation_id: str, incident_id: str, payload: dict[str, Any], still_valid: Check | None = None) -> dict[str, Any]:
++        """`still_valid` runs in the same transaction as the execution, so nothing can change in between."""
+         fault = self._next_fault()
+         if fault == "fail":
+             raise DeliveryFailed("simulated downstream outage")
+@@ -55,6 +62,8 @@ class MockReceiver:
+                     raise DeliveryFailed("operation ID reused with a different payload")
+                 db.execute("UPDATE mock_receipts SET deliveries=deliveries+1 WHERE operation_id=?", (operation_id,))
+             else:
++                if still_valid and not still_valid(db):
++                    raise LeaseLost
+                 db.execute(
+                     "INSERT INTO mock_receipts(operation_id,incident_id,payload_hash,executed_at) VALUES(?,?,?,?)",
+                     (operation_id, incident_id, digest, self.clock()),
+@@ -77,7 +86,11 @@ class Worker:
+             return None
+         result = {"job_id": job["id"], "incident_id": job["incident_id"], "attempt": job["attempt"]}
+         try:
+-            receipt = self.receiver.deliver(job["operation_id"], job["incident_id"], job["payload"])
++            receipt = self.receiver.deliver(
++                job["operation_id"], job["incident_id"], job["payload"], lambda db: self.store.still_valid(db, job)
++            )
++        except LeaseLost:
++            return result | {"state": "lease_lost"}
+         except DeliveryFailed as exc:
+             return result | {"state": self.store.fail(job, self.owner, str(exc)) or "lease_lost"}
+         return result | {"state": "delivered" if self.store.complete(job, self.owner, receipt) else "lease_lost"}
+diff --git a/industrial_ops/workflow_benchmark.py b/industrial_ops/workflow_benchmark.py
+index 28cf1b4..95a8784 100644
+--- a/industrial_ops/workflow_benchmark.py
++++ b/industrial_ops/workflow_benchmark.py
+@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
+ from .api import create_app
+ from .benchmark import percentile, wilson
+ from .config import Settings
++from .pipeline import Pipeline
+ from .store import BACKOFF_CAP, LEASE_SECONDS, MAX_ATTEMPTS
+ 
+ REASON = "Simulated decision of the workflow benchmark"
+@@ -51,6 +52,8 @@ class Run:
+         self.now = 1_800_000_000.0
+         self.app = create_app(
+             Settings(database=database, rules_only=rules_only, worker_interval=0, demo_faults=True, requests_per_minute=10**6),
++            # Rules only: scored as a baseline. The service itself would not allow any approval in this mode.
++            pipeline=Pipeline(restrict=False) if rules_only else None,
+             clock=lambda: self.now,
+         )
+         self.client = TestClient(self.app)

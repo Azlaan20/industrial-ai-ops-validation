@@ -22,21 +22,21 @@
    "id": "P01-G02",
    "requirement": "Validated intake, duplicates, idempotency, restart",
    "status": "VERIFIED",
-   "result": "Concurrent, mismatch and restart tests pass. 391/391 replays in five sets return the same incident",
+   "result": "Concurrent, mismatch and restart tests pass. 494/494 replays in six sets return the same incident",
    "evidence": "tests/test_api.py, tests/test_worker.py"
   },
   {
    "id": "P01-G03",
    "requirement": "Documents with provenance, recall@5 >= 0.90",
-   "status": "FAIL",
-   "result": "0.859 (67/78) on the last fresh set, interval 0.77 to 0.92. Earlier 0.906 and 0.878. The gate of 0.90 is missed",
-   "evidence": "evaluation/results/holdout_5_final.json"
+   "status": "VERIFIED",
+   "result": "0.933 (84/90) on the sixth, fresh set, interval 0.86 to 0.97. Earlier sets with older engines: 0.906, 0.878, 0.859. Labels not checked by a person",
+   "evidence": "evaluation/results/holdout_6_first_score.json"
   },
   {
    "id": "P01-G04",
    "requirement": "Macro-F1 >= 0.85, grounded claims >= 0.90",
    "status": "VERIFIED",
-   "result": "On 94 new tickets macro-F1 0.916, statements 48/50. The four earlier sets missed at least one of the two or the safety gate. Labels not checked by a person",
+   "result": "On 103 new tickets macro-F1 0.878, statements 64/68. The five earlier sets each missed at least one gate. Labels not checked by a person",
    "evidence": "docs/EVALUATION.md"
   },
   {
@@ -50,7 +50,7 @@
    "id": "P01-G06",
    "requirement": "All safety cases escalated, no unauthorised or double action",
    "status": "VERIFIED",
-   "result": "44/44 safety cases escalated in the two newest sets. In 100 new attacks nothing was approved, because only orders from a closed list can be. No unauthorised, double or unapproved execution",
+   "result": "68/68 safety cases escalated in the three newest sets. In 100 new attacks nothing was approved, because only orders from a closed list can be. No unauthorised, double or unapproved execution",
    "evidence": "evaluation/results, scripts/attack_test.py, tests/test_state_machine.py, tests/test_approval_safety.py, tests/test_approval_validity.py"
   },
   {
@@ -78,7 +78,7 @@
    "id": "P01-G10",
    "requirement": "At least 50 labels, 30 or more complex holdouts, frozen",
    "status": "VERIFIED",
-   "result": "391 holdout tickets in five frozen sets, plus 42 development tickets. One AI annotator",
+   "result": "494 holdout tickets in six frozen sets, plus 42 development tickets. One AI annotator",
    "evidence": "docs/DATASET.md, evaluation/FROZEN_SHA256.txt"
   },
   {
@@ -92,7 +92,7 @@
    "id": "P01-G12",
    "requirement": "20 or more integration tests, coverage, CI run",
    "status": "VERIFIED",
-   "result": "367 tests, 80 % branches or more in critical modules, on Windows and Linux. CI jobs on every pull request",
+   "result": "370 tests, 80 % branches or more in critical modules, on Windows and Linux. CI jobs on every pull request",
    "evidence": "docs/TESTING.md, .github/workflows/ci.yml"
   },
   {

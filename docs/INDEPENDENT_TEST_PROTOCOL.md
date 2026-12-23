@@ -1,6 +1,6 @@
-# Independent test protocol, version 1.2
+# Independent test protocol, version 1.3
 
-Status: **not carried out.** Written 2026-12-22 for engine 2.2.0 and policy 1.2.0, last updated 2026-12-23 for engine 3.1.0 and policy 2.0.0. It exists because every ticket and label so far comes from
+Status: **not carried out.** Written 2026-12-22 for engine 2.2.0 and policy 1.2.0, last updated 2026-12-23 for engine 3.2.0 and policy 2.0.0. It exists because every ticket and label so far comes from
 the author of the classifier. Until someone else has carried it out, Phase 1 is not passed.
 
 The files under test and this protocol are hashed in `evaluation/PROTOCOL_SHA256.txt`, and CI checks the hashes. If the engine or this text
@@ -120,3 +120,4 @@ Every share is reported with its count and 95 % interval. The thresholds are tho
 | 1.0 | 2026-12-22 | First version, for engine 2.2.0 and policy 1.2.0. Never run. Its hashes are in the Git history of `PROTOCOL_SHA256.txt` |
 | 1.1 | 2026-12-22 | New candidate, engine 2.3.0 and policy 1.3.0, because of two security faults: outdated approvals were executed, and unsafe requests with new wording could be approved. Groups, numbers and gates are unchanged |
 | 1.2 | 2026-12-23 | New candidate, engine 3.1.0 and policy 2.0.0: only work orders from a closed list can be approved. The attack test was added. Groups, numbers and the other gates are unchanged |
+| 1.3 | 2026-12-23 | New candidate, engine 3.2.0: the search uses labelled old reports. Groups, numbers and gates are unchanged |

@@ -1,13 +1,16 @@
-"""Hybrid ranking: BM25, character trigrams and, when installed, sentence embeddings.
+"""Hybrid ranking: BM25, character trigrams and, when installed, sentence embeddings and labelled example reports.
 
 Asset and version filters are explicit metadata checks. All weights were tuned on development tickets.
 """
 
 from __future__ import annotations
 
+import base64
+import json
 import math
 from collections import Counter
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .knowledge_base import Chunk, Corpus
@@ -22,6 +25,11 @@ MIN_COVERAGE = 0.2
 # With embeddings the cosine similarity of the best passage is used instead.
 SEMANTIC_WEIGHT = 2.0
 MIN_SIMILARITY = 0.48
+# People write "the hood can be lifted", the manual says "interlock". Old reports with known passages close that gap:
+# a passage gains when an earlier report it belongs to is close to the new one. Tuned on ticket sets 1 to 5.
+EXAMPLES_FILE = Path(__file__).with_name("models") / "search_examples.json"
+EXAMPLE_WEIGHT = 1.5
+EXAMPLE_FLOOR = 0.5  # cosine similarity from which an old report counts
 
 # Plain-language wording mapped to the vocabulary used in manuals. Query side only.
 SYNONYMS = {
@@ -96,10 +104,27 @@ class Hit:
         }
 
 
+def load_examples(path: Path = EXAMPLES_FILE) -> tuple[Any, list[list[str]]]:
+    """Vectors and known passages of the example reports. Written by `python -m industrial_ops.search_examples`."""
+    import numpy as np
+
+    from .embeddings import FILES
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["embedding_sha256"] != FILES["model.onnx"][1]:
+        raise ValueError("the example reports belong to another embedding model")
+    vectors = np.frombuffer(base64.b64decode(data["vectors_float16"]), "<f2").reshape(-1, data["dimensions"])
+    if len(vectors) != len(data["references"]):
+        raise ValueError("example reports and passages do not fit together")
+    return vectors.astype(np.float32), data["references"]
+
+
 class Retriever:
-    def __init__(self, corpus: Corpus, embedder: Any = None):
+    def __init__(self, corpus: Corpus, embedder: Any = None, examples: tuple[Any, list[list[str]]] | None = None):
+        """`examples` replaces the stored example reports. An evaluation passes only those from other ticket sets."""
         self.corpus = corpus
         self.embedder = embedder
+        self._examples = (examples or load_examples()) if embedder else None
         self._vectors = {c.chunk_id: embedder.embed(f"{c.section}. {c.text}") for c in corpus.chunks} if embedder else {}
         self._syn = _synonyms()
         self._tf = {c.chunk_id: Counter(terms(c.text) + TITLE_WEIGHT * terms(f"{c.title} {c.section}")) for c in corpus.chunks}
@@ -112,6 +137,16 @@ class Retriever:
         n = len(corpus.chunks)
         self._idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
         self._idf_unseen = math.log(1 + (n + 0.5) / 0.5)
+
+    def _example_scores(self, vector: Any) -> dict[str, float]:
+        """For every passage the closeness of the most similar old report that belongs to it, 0 to 1."""
+        best: dict[str, float] = {}
+        if vector is not None and self._examples and self._examples[1]:
+            vectors, references = self._examples
+            for value, passages in zip(vectors @ vector, references, strict=True):
+                for passage in passages:
+                    best[passage] = max(best.get(passage, 0.0), (float(value) - EXAMPLE_FLOOR) / (1 - EXAMPLE_FLOOR))
+        return best
 
     def _query(self, text: str) -> dict[str, float]:
         weights: dict[str, float] = {}
@@ -161,6 +196,7 @@ class Retriever:
         top_dice = max(s[2] for s in scored) or 1.0
         similar = [s[4] for s in scored if s[4] is not None]
         low, high = (min(similar), max(similar)) if similar else (0.0, 1.0)
+        known = self._example_scores(vector)
         hits = []
         for chunk, bm25, dice, coverage, similarity in scored:
             score = bm25 / top_bm25
@@ -171,6 +207,7 @@ class Retriever:
                 score /= 1 + SEMANTIC_WEIGHT
             if category and chunk.domain == category:
                 score += DOMAIN_BONUS
+            score += EXAMPLE_WEIGHT * known.get(chunk.chunk_id, 0.0)
             hits.append(Hit(chunk, score, bm25, dice, coverage, similarity))
         hits.sort(key=lambda h: (-h.score, h.chunk.chunk_id))
         return hits[:k]

@@ -13,6 +13,7 @@
 | | Containers, CI, documentation, status | [STATUS.md](STATUS.md) |
 | | Published on GitHub, all CI jobs pass, one CodeQL finding explained in SECURITY.md | [workflows](../.github/workflows) |
 | 2026-12-23 | Closed list of work orders instead of approving free words, two new frozen test sets and 100 new attacks: safety, macro-F1 and grounding met, retrieval missed (0.859) | `holdout_5_final.json`, `attack_4.json`, `attack_5.json` |
+| 2026-12-23 | Search with labelled old reports, sixth frozen test set: all measured gates met for the first time. Attack sets and language model repeated | `holdout_6_first_score.json` |
 | | Write errors under load found and fixed, n8n repeated with interruptions | `load_test_before_queue.json`, `load_test.json`, [record](n8n_run.json) |
 
 Commit messages and author emails were cleaned up before the pull request. Dates stayed the same, the hashes changed, so two commit

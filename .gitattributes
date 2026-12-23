@@ -1,3 +1,4 @@
 # Hashes of the knowledge files and frozen datasets depend on LF line endings on every system.
 * text=auto eol=lf
 *.png binary
+*.patch -text

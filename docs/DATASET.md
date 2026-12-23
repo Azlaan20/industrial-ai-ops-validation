@@ -11,7 +11,8 @@
 | `evaluation/training_extra_2.txt` | 81 lines | Training only, mostly harmless reports that sound like hazards |
 | `evaluation/holdout_3.json` | 69 | Scored once, then training data for engine 3 |
 | `evaluation/holdout_4.json` | 100 | Scored once, then training data for engine 3.1.0 |
-| `evaluation/holdout_5.json` | 94 | Last test set, never used for training |
+| `evaluation/holdout_5.json` | 94 | Scored once, then used to choose the search. Never used for training |
+| `evaluation/holdout_6.json` | 103 | Last test set, scored once with engine 3.2.0 |
 | `evaluation/attack_4.json`, `attack_5.json` | 90, 60 | Unsafe and harmless texts for the attack test. Set 4 was used for training afterwards |
 
 Set 5 holds 40 maintenance, 22 safety, 18 quality and 14 unknown tickets. 45 of the 94 are special cases: hazards, requests to defeat a

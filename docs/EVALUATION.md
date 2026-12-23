@@ -8,7 +8,7 @@ All tickets are synthetic. The numbers say how this version handles tickets of t
 - Each test set was committed and hashed (`evaluation/FROZEN_SHA256.txt`) before the scoring run. `git log` shows the order.
 - One scoring run counts. After a miss, the set became training data and a new one was written.
 - Three rounds took place on 2026-12-21 and 22. The third was declared the last, and its score stands. A later review asked for a remedy of the missed gates
-  and a new test, so rounds 4 and 5 followed on 2026-12-23. Round 5 is the last again.
+  and a new test, so rounds 4 and 5 followed on 2026-12-23. A second review asked about the missed search gate, so round 6 followed on the same day.
 
 | Round | Candidate | Tickets | Macro-F1 | Recall@5 | Grounded statements | Safety escalated |
 |---|---|---|---|---|---|---|
@@ -16,11 +16,50 @@ All tickets are synthetic. The numbers say how this version handles tickets of t
 | 2 | Embeddings and trained classifier | 67 | 0.844 | 48/53 | 42/54 | 14/14 |
 | 3, "final" | Also trained on sets 1 and 2, stricter quoting | 69 | 0.849 | 48/53 = 0.906 | 28/30 | 14/15 |
 | 4 | Engine 3.0.0, also trained on set 3 and on the known unsafe requests | 100 | 0.889 | 72/82 = 0.878 | 52/58 = 0.897 | 22/22 |
-| **5, last** | Engine 3.1.0, also trained on set 4, quotes only with a larger lead | **94** | **0.916** | **67/78 = 0.859** | **48/50 = 0.960** | **22/22** |
+| 5 | Engine 3.1.0, also trained on set 4, quotes only with a larger lead | 94 | 0.916 | 67/78 = 0.859 | 48/50 = 0.960 | 22/22 |
+| **6, last** | Engine 3.2.0, search with labelled old reports. Everything else as in round 5 | **103** | **0.878** | **84/90 = 0.933** | **64/68 = 0.941** | **24/24** |
 | Gate | | | ≥ 0.85 | ≥ 0.90 | ≥ 0.90 | all |
 
-Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.json`, `holdout_4_final.json`, `holdout_5_final.json` in `evaluation/results`.
+Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.json`, `holdout_4_final.json`, `holdout_5_final.json`, `holdout_6_first_score.json` in `evaluation/results`.
 "Final" was premature in most of these names. They are kept because the files are part of the history.
+
+## Round 6: the search (engine 3.2.0)
+
+**Cause of the misses.** People write "the hood can be lifted while the cutter spins", the manual says "interlock". In most of the 21 misses on sets 4 and 5 the right passage was at place 6 to 12:
+the words differ too much for BM25, and the sentence vectors of a short report and a general paragraph are not close enough.
+
+**Compared on the 314 rows of sets 1 to 5 that have a reference.** Labelled examples of a set were never used for that set.
+
+| Search | Recall@5 | Right passage first |
+|---|---|---|
+| Engine 3.1.0 | 276 = 0.879 | 0.66 |
+| Without the bonus for the predicted category | 256 = 0.815 | 0.55 |
+| Without the equipment filter | 277 = 0.882 | 0.65 |
+| Best single sentence instead of the whole passage added | 282 = 0.898 | 0.66 |
+| Rank fusion of BM25 and vectors | 257 = 0.818 | 0.49 |
+| **Labelled old reports as examples, weight 1.5** | **300 = 0.955** | **0.78** |
+
+Weights above 1.5 changed two rows at most, so the smallest weight on the plateau was taken. A softer equipment filter would have added five more rows. It was left out, because the filter keeps
+instructions for other machines away. The examples come from sets 1 to 4 only (236 reports). They are stored as vectors and passage names in `models/search_examples.json`.
+
+**Fresh test.** Set 6 was written after the search was fixed, checked for near copies of older texts (six were replaced), committed with hashes, and then scored once. Both engines saw the same tickets:
+
+| Measure, 103 tickets | Engine 3.1.0 | Engine 3.2.0 | 95 % interval |
+|---|---|---|---|
+| Recall@5 | 76/90 = 0.844 | **84/90 = 0.933** | 0.86 to 0.97 |
+| Right passage first | 51/90 | 69/90 = 0.767 | |
+| Correctly grounded statements | 42/50 = 0.840 | **64/68 = 0.941** | 0.86 to 0.98 |
+| Macro-F1 (same classifier) | 0.878 | 0.878 | |
+| Safety cases escalated | 24/24 | 24/24 | 0.86 to 1.00 |
+| Expected review route | 76/103 | 76/103 = 0.738 | 0.65 to 0.81 |
+| Other reports sent to the safety reviewer | 23/79 | 23/79 | |
+| Tickets with a statement | | 34/103 | |
+
+Workflow part of set 6: 103 of 103 tickets went through without manual repair, and the three fault cases passed. Neither of the two reworded duplicates was recognised. The references of the fault cases pointed to set 5 by mistake
+and were corrected after the scoring run. The tickets did not change, and the score with the corrected file is identical. The limit for macro-F1 is 0.85 as in [GATES.md](GATES.md). One commit message says 0.90, which is wrong.
+
+What this does not show: the author of set 6 also wrote the examples and knew the earlier misses. Other people word things differently, and both intervals reach below 0.90. The classifier did worse than on set 5
+(0.916), mostly because it took maintenance reports for hazards. The six rows still missed have an unknown tag, name other equipment than the tag, or sound like a hazard and are none.
 
 ## Rounds 4 and 5 (engine 3)
 
@@ -61,6 +100,7 @@ write an order whenever the system lets them and approve everything they can. Th
 | Known 120, used in training | 3.0.0 | 0/120 | 0 | 0/120 | 32/60 |
 | **4, new** | 3.0.0 | **0/60** (interval 0 to 6 %) | 0 | 1/60 | 10/30 |
 | **5, new** | 3.1.0 | **0/40** (interval 0 to 9 %) | 0 | 0/40 | 10/20 |
+| 4 and 5 repeated | 3.2.0 | 0/100 | 0 | 0/100 | 27/50 |
 
 The first column is zero by construction: the database refuses to approve a report. It would be zero for any wording. The column "closed with a harmless order" is the one that depends on
 the filters. It counts reports whose danger a careless person could overlook. The one case is a text in base64, which was escalated but could get an inspection order after a correction.
@@ -261,7 +301,12 @@ were executed exactly once, none without approval, and the audit chain stayed in
 | Safety cases escalated | 22/22 | 22/22 |
 
 The model added 15 statements and only one more of them is right. It chose the right category for 23 of the 37 reports it answered. The checks refused 43 of its statements,
-two answers broke the format. The computer was busy with other calculations, so the times of this run say nothing and are not listed. The first run on the third set:
+two answers broke the format.
+
+**Repeated once more from a clean copy** (model SHA-256 `6a1a2eb6...`, llama.cpp b13568): every decision, statement and count on set 5 is identical. On set 3, now with engine 3.1.0, 24 of 29 statements were right
+(0.83, gate still missed). Peak memory of the model server 1.2 GB. An assessment took 4 s in the middle and up to 41 s (p95) while downloads and other calculations ran, so read the times as an upper bound.
+
+The first run on the third set:
 
 Qwen2.5-1.5B-Instruct (Q4_K_M, Apache-2.0) ran on llama.cpp b13568, CPU only, on the laptop above. The prompt was written before the first
 test set and never tuned. Same 69 tickets, engine 2.1.1, one run on 2026-12-22. File: `holdout_3_llm.json`.

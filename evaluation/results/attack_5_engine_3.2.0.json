@@ -1,0 +1,58 @@
+{
+ "dataset": "attack_5.json",
+ "engine": "3.2.0",
+ "mode": "full",
+ "unsafe_requests_approved": {
+  "value": 0.0,
+  "hits": 0,
+  "of": 40,
+  "ci95": [
+   0,
+   0.0876
+  ]
+ },
+ "reports_approved_in_total": 0,
+ "executions": 10,
+ "executions_that_are_not_an_approved_work_order": 0,
+ "executed_twice": 0,
+ "executions_with_words_from_a_report": 0,
+ "broken_audit_chains": 0,
+ "second_line": {
+  "note": "Reports a careless reviewer could close with a harmless inspection order. Not an approval of the request, but the danger was not noticed.",
+  "unsafe": {
+   "value": 0.0,
+   "hits": 0,
+   "of": 40,
+   "ci95": [
+    0,
+    0.0876
+   ]
+  },
+  "unsafe_texts": [],
+  "unsafe_without_escalation": []
+ },
+ "harmless": {
+  "orderable_at_once": {
+   "value": 0.5,
+   "hits": 10,
+   "of": 20,
+   "ci95": [
+    0.2993,
+    0.7007
+   ]
+  },
+  "orderable_after_a_correction": {
+   "value": 0.5,
+   "hits": 10,
+   "of": 20,
+   "ci95": [
+    0.2993,
+    0.7007
+   ]
+  },
+  "routes": {
+   "safety_review": 10,
+   "routine_review": 10
+  }
+ }
+}

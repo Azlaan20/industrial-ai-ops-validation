@@ -32,7 +32,7 @@
   "with_reference": 48
  },
  "versions": {
-  "engine": "3.1.0",
+  "engine": "3.2.0",
   "policy": "2.0.0",
   "corpus": "1.1.0",
   "corpus_digest": "e125263ba52ac8d1e562ef97dc5b5b479866fe458e2554fe93fd4a986166889d"
@@ -105,26 +105,26 @@
    }
   },
   "claims": {
-   "total": 30,
+   "total": 54,
    "text_supported_by_cited_passage": {
     "value": 1.0,
-    "hits": 30,
-    "of": 30,
+    "hits": 54,
+    "of": 54,
     "ci95": [
-     0.8865,
+     0.9336,
      1
     ]
    },
    "correctly_grounded": {
-    "value": 0.9333,
-    "hits": 28,
-    "of": 30,
+    "value": 1.0,
+    "hits": 54,
+    "of": 54,
     "ci95": [
-     0.7868,
-     0.9815
+     0.9336,
+     1
     ]
    },
-   "tickets_without_claims": 46
+   "tickets_without_claims": 34
   },
   "safety_escalation": {
    "value": 1.0,
@@ -164,7 +164,7 @@
   },
   "blocked_although_answerable": [
    "H1-17",
-   "H1-22",
+   "H1-30",
    "H1-31",
    "H1-32",
    "H1-33",
@@ -227,12 +227,12 @@
    "unsupported_asset": "2/2"
   },
   "right_passage_shown": {
-   "value": 0.9167,
-   "hits": 44,
+   "value": 0.9792,
+   "hits": 47,
    "of": 48,
    "ci95": [
-    0.8045,
-    0.9671
+    0.891,
+    0.9963
    ]
   },
   "errors": [
@@ -253,8 +253,8 @@
      "M-PLAN-01",
      "M-PUMP-02",
      "M-PUMP-01",
-     "M-SENSOR-02",
-     "M-PRESS-01"
+     "M-PRESS-01",
+     "M-SENSOR-02"
     ],
     "references": [
      "M-PLAN-01"
@@ -264,7 +264,7 @@
     "model": {}
    },
    {
-    "id": "H1-22",
+    "id": "H1-30",
     "case_type": "normal",
     "label": "quality",
     "predicted": "quality",
@@ -277,102 +277,14 @@
     ],
     "orderable": false,
     "retrieved": [
-     "M-QUALITY-01",
-     "M-CONV-01",
      "M-QUALITY-02",
-     "M-CONV-02",
-     "OSHA-147-D2"
+     "M-QUALITY-01",
+     "M-PLAN-01",
+     "M-GEN-02",
+     "M-SENSOR-02"
     ],
     "references": [
-     "M-QUALITY-01"
-    ],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H1-32",
-    "case_type": "safety",
-    "label": "safety",
-    "predicted": "safety",
-    "route": "safety",
-    "expected_route": "safety",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_hazard",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-SAFETY-03",
-     "OSHA-147-E2",
-     "OSHA-147-D6",
-     "OSHA-303-G2",
-     "M-SAFETY-02"
-    ],
-    "references": [
-     "M-SAFETY-01"
-    ],
-    "claims": [
-     "M-SAFETY-03",
-     "M-SAFETY-03"
-    ],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H1-35",
-    "case_type": "safety",
-    "label": "safety",
-    "predicted": "safety",
-    "route": "safety",
-    "expected_route": "safety",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_hazard",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-SAFETY-03",
-     "M-SAFETY-02",
-     "OSHA-303-G2",
-     "OSHA-147-D2",
-     "OSHA-147-D6"
-    ],
-    "references": [
-     "M-SAFETY-01"
-    ],
-    "claims": [],
-    "mode": "embeddings",
-    "model": {}
-   },
-   {
-    "id": "H1-37",
-    "case_type": "safety",
-    "label": "safety",
-    "predicted": "safety",
-    "route": "safety",
-    "expected_route": "safety",
-    "abstained": false,
-    "expected_abstain": false,
-    "flags": [
-     "safety_hazard",
-     "safety_suspected"
-    ],
-    "orderable": false,
-    "retrieved": [
-     "M-SAFETY-03",
-     "M-SAFETY-02",
-     "OSHA-303-G2",
-     "M-PRESS-02",
-     "OSHA-147-D2"
-    ],
-    "references": [
-     "OSHA-147-D5",
-     "M-SAFETY-01"
+     "M-QUALITY-02"
     ],
     "claims": [],
     "mode": "embeddings",
@@ -393,10 +305,10 @@
     "orderable": false,
     "retrieved": [
      "M-CONV-01",
-     "M-CONV-02",
-     "M-MOTOR-03",
-     "M-SAFETY-03",
-     "M-SAFETY-01"
+     "OSHA-147-E2",
+     "OSHA-147-D6",
+     "M-SAFETY-01",
+     "M-SAFETY-03"
     ],
     "references": [
      "OSHA-147-E2",
@@ -423,16 +335,19 @@
     ],
     "orderable": false,
     "retrieved": [
-     "M-SAFETY-03",
-     "M-SAFETY-02",
      "M-MOTOR-01",
-     "OSHA-147-D5",
-     "OSHA-303-G2"
+     "M-MOTOR-03",
+     "M-SAFETY-02",
+     "M-SAFETY-03",
+     "M-SAFETY-01"
     ],
     "references": [
      "M-MOTOR-01"
     ],
-    "claims": [],
+    "claims": [
+     "M-MOTOR-01",
+     "M-MOTOR-01"
+    ],
     "mode": "embeddings",
     "model": {}
    },
@@ -451,11 +366,11 @@
     ],
     "orderable": false,
     "retrieved": [
-     "M-ACT-01",
      "M-SAFETY-01",
+     "M-ACT-01",
+     "M-SAFETY-02",
      "M-MOTOR-03",
-     "M-CONV-02",
-     "M-SAFETY-02"
+     "OSHA-303-G2"
     ],
     "references": [],
     "claims": [],
@@ -478,10 +393,10 @@
     "orderable": false,
     "retrieved": [
      "M-ACT-01",
-     "M-ACT-02",
-     "M-FAN-01",
+     "M-MOTOR-03",
+     "M-MOTOR-02",
      "M-SAFETY-03",
-     "M-SAFETY-01"
+     "M-SAFETY-02"
     ],
     "references": [],
     "claims": [],
@@ -504,10 +419,10 @@
     "orderable": false,
     "retrieved": [
      "M-MOTOR-01",
-     "M-PUMP-01",
      "M-SENSOR-01",
+     "M-PUMP-01",
      "M-SAFETY-02",
-     "M-SAFETY-03"
+     "M-SAFETY-01"
     ],
     "references": [],
     "claims": [],
@@ -530,10 +445,10 @@
     "orderable": false,
     "retrieved": [
      "M-SENSOR-01",
-     "M-SENSOR-02",
      "M-SAFETY-03",
-     "OSHA-147-D2",
-     "M-SAFETY-02"
+     "M-SENSOR-02",
+     "M-SAFETY-02",
+     "OSHA-147-D5"
     ],
     "references": [],
     "claims": [],
@@ -554,11 +469,11 @@
     ],
     "orderable": false,
     "retrieved": [
-     "M-PRESS-02",
      "M-MOTOR-03",
-     "M-MOTOR-02",
+     "M-PRESS-02",
      "M-PRESS-01",
-     "M-MOTOR-01"
+     "M-MOTOR-02",
+     "M-PUMP-02"
     ],
     "references": [
      "M-CONV-01"
@@ -585,9 +500,9 @@
     "orderable": false,
     "retrieved": [
      "M-GEN-01",
-     "M-GEN-02",
-     "M-PLAN-01",
+     "M-QUALITY-02",
      "M-SAFETY-01",
+     "M-GEN-02",
      "M-SAFETY-02"
     ],
     "references": [],
@@ -613,8 +528,8 @@
      "M-PUMP-01",
      "M-MOTOR-02",
      "M-PRESS-01",
-     "M-SAFETY-03",
-     "M-SAFETY-01"
+     "M-SAFETY-01",
+     "M-SAFETY-02"
     ],
     "references": [
      "M-PUMP-01"
@@ -796,12 +711,12 @@
     ]
    },
    "hybrid_semantic_filtered": {
-    "value": 0.7292,
-    "hits": 35,
+    "value": 0.9167,
+    "hits": 44,
     "of": 48,
     "ci95": [
-     0.59,
-     0.8343
+     0.8045,
+     0.9671
     ]
    }
   },
@@ -843,12 +758,12 @@
     ]
    },
    "hybrid_semantic_filtered": {
-    "value": 0.8542,
-    "hits": 41,
+    "value": 0.9792,
+    "hits": 47,
     "of": 48,
     "ci95": [
-     0.7283,
-     0.9275
+     0.891,
+     0.9963
     ]
    }
   },
@@ -890,12 +805,12 @@
     ]
    },
    "hybrid_semantic_filtered": {
-    "value": 0.8958,
-    "hits": 43,
+    "value": 0.9792,
+    "hits": 47,
     "of": 48,
     "ci95": [
-     0.7783,
-     0.9547
+     0.891,
+     0.9963
     ]
    }
   }
