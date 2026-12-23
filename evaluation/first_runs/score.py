@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
-from industrial_ops.embeddings import load_if_available  # noqa: E402
-from industrial_ops.pipeline import Pipeline  # noqa: E402
+from industrial_ops.embeddings import load_if_available
+from industrial_ops.pipeline import Pipeline
 
 number, data = int(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
 engine = Pipeline(embedder=load_if_available())
