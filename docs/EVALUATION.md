@@ -44,8 +44,9 @@ Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.js
 
 **The retrieval gate is missed and stays missed.** After round 4 one rule was added: whoever gets an escalated report also sees the passage that explains the escalation. On the
 four spent sets this brought the right passage onto the screen for 219 of 236 tickets. On new tickets it helped with one. The search itself, 0.906 in round 3 and 0.859 now, was not
-changed in between. The two numbers lie within each other's intervals, so the earlier pass was partly luck. The misses are mostly short everyday descriptions that share no word with the
-documents, for example "rubber star in the pump coupling is crumbling". More passages in everyday words, or a stronger embedding model, would be the next things to try.
+changed in between. The two numbers lie within each other's intervals, so the earlier pass was partly luck. Six of the ten tickets without the right passage on the screen are hazards or
+unsafe requests. They reached the safety reviewer with a safety passage, but not the one about interlocks and stops (for example H5-065, "the hood can be lifted while the cutter spins"). Three of the
+rest have an unknown tag or name other equipment than the tag. Showing the whole safety guide would be the obvious next step. It was not done, because the change could not be tested on unseen tickets any more.
 
 Settings of 3.1.0 were chosen on spent data only: ten-fold cross-validation on 849 texts for the classifier (hazards missed at threshold 0.1: 2 of 329, others escalated: 163 of 520), and the
 quoting margin on sets 1 to 4 (0.20: 146 of 158 quotes right, 0.25: 126 of 132).
@@ -224,7 +225,17 @@ Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 
 Peak memory 263 MB. Engine 2.2.0 gives the same picture: 27.5 ms and 15.8 ms. API cost: zero.
 
-LOADSECTION
+**Load, version 2.0.0.** `scripts/load_test.py` starts the real server with worker and database. Clients submit, read, order and approve without a pause, 20 seconds each. Server and clients share the laptop.
+File: [`load_test.json`](../evaluation/results/load_test.json).
+
+| Parallel clients | Requests per second | Submission p50, p95 | Approval p50, p95 | Errors | CPU cores used |
+|---|---|---|---|---|---|
+| 1 | 42 | 34 ms, 60 ms | 20 ms, 38 ms | 0 of 845 | 1.5 |
+| 4 | 80 | 66 ms, 115 ms | 64 ms, 121 ms | 0 of 1620 | 2.2 |
+| 16 | 101 | 199 ms, 317 ms | 284 ms, 472 ms | 0 of 2050 | 2.2 |
+
+All 633 approved orders were executed exactly once, none without approval, and the audit chain stayed intact. Writers wait in one line since this version.
+Before that change 4 and 16 clients reached 128 and 144 requests per second, but one of 2,999 requests failed (`load_test_before_queue.json`). Now none fails, at a lower rate.
 
 **Load, engine 2.3.0, for comparison.** `scripts/load_test.py` starts the real server with worker and database and lets clients submit, read and approve without a pause, 20 seconds each.
 Server and clients share the same laptop. Its file is in the history of `load_test.json`.

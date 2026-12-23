@@ -66,7 +66,7 @@ Last test set: 94 new tickets, frozen in Git before the single scoring run. The 
 | Correctly grounded statements | 48 of 50 = 0.960 | ≥ 0.90 | met |
 | Double or unapproved simulated executions | 0 | 0 | met |
 
-This was the fifth set. The four before it missed one to four gates each, and all of those results are kept. Caution has a price: 16 of 72 other reports went to
+This was the fifth set. The four before it missed at least two gates each, and all of those results are kept. Caution has a price: 16 of 72 other reports went to
 the safety reviewer, and only 25 of 94 tickets got a quoted statement. The tickets and labels were written by the same AI assistant as the
 classifier, so expect lower numbers on real reports. Method, earlier misses and every error: [evaluation](docs/EVALUATION.md).
 
@@ -78,12 +78,12 @@ What remains is a person who misjudges a report. That is why the filters still r
 **No independent person has tested or reviewed this yet.** The [test protocol](docs/INDEPENDENT_TEST_PROTOCOL.md)
 and the [reviewer checklist](docs/REVIEWER_CHECKLIST.md) are ready for someone who wants to.
 
-On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Under load the server handled LOADTEXT.
+On the test laptop an assessment takes 14 ms (median) and a whole submission 28 ms. Under load the server handled about 100 requests per second from 16 clients without an error.
 Peak memory is 266 MB. Cost is zero.
 
 ## Tested
 
-UNITCOUNT unit and integration tests, 18 browser tests in Chromium, and [twelve recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+367 unit and integration tests, 18 browser tests in Chromium, and [twelve recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more
