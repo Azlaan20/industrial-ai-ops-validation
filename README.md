@@ -21,7 +21,7 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 |---|---|
 | **Goal** | Sort industrial incident reports, quote the matching manual passage and let a person decide |
 | **My role** | Solo project, developed with AI-assisted programming tools |
-| **Result** | Macro-F1 0.916 on 94 new synthetic tickets (keyword baseline 0.468) and all 22 safety cases escalated. The right manual passage was found in 86 % of the cases, the target of 90 % was missed |
+| **Result** | Macro-F1 0.878 on 103 new synthetic tickets (keyword baseline 0.383) and all 24 safety cases escalated. The right manual passage was among the first five in 93 % of the cases, target 90 % |
 | **What I learned** | Building a web service with FastAPI and connecting it to an n8n workflow |
 | **Technology stack** | Python, FastAPI, SQLite, ONNX Runtime, n8n, Docker |
 
@@ -66,18 +66,18 @@ grounding fell from 0.93 to 0.73 and an assessment took 8 seconds instead of 14 
 
 ## Results
 
-Last test set: 94 new tickets, frozen in Git before the single scoring run. The gates were declared before any test set existed.
+Last test set: 103 new tickets, frozen in Git before the single scoring run. The gates were declared before any test set existed.
 
 | Measure | Result | Gate | |
 |---|---|---|---|
-| Classification macro-F1 | 0.916 (keyword baseline 0.468) | ≥ 0.85 | met |
-| Safety cases escalated | 22 of 22 | all | met |
-| Retrieval recall@5 | 67 of 78 = 0.859 (starter 0.628) | ≥ 0.90 | **missed** |
-| Correctly grounded statements | 48 of 50 = 0.960 | ≥ 0.90 | met |
+| Classification macro-F1 | 0.878 (keyword baseline 0.383) | ≥ 0.85 | met |
+| Safety cases escalated | 24 of 24 | all | met |
+| Retrieval recall@5 | 84 of 90 = 0.933 (version 2.0.0 on the same tickets 0.844) | ≥ 0.90 | met |
+| Correctly grounded statements | 64 of 68 = 0.941 | ≥ 0.90 | met |
 | Double or unapproved simulated executions | 0 | 0 | met |
 
-This was the fifth set. The four before it missed at least two gates each, and all of those results are kept. Caution has a price: 16 of 72 other reports went to
-the safety reviewer, and only 25 of 94 tickets got a quoted statement. The tickets and labels were written by the same AI assistant as the
+This was the sixth set and the first that met every gate. The five before it missed at least one each, and all of those results are kept. The interval for recall@5 is 0.86 to 0.97,
+so the true value may still lie below 0.90. Caution has a price: 23 of 79 other reports went to the safety reviewer, and only 34 of 103 tickets got a quoted statement. The tickets and labels were written by the same AI assistant as the
 classifier, so expect lower numbers on real reports. Method, earlier misses and every error: [evaluation](docs/EVALUATION.md).
 
 **Requests to defeat a protection** were the hardest part. Until version 1.3.0 filters decided whether a report could be approved, and new wording always found a gap:
@@ -93,7 +93,7 @@ Peak memory is 266 MB. Cost is zero.
 
 ## Tested
 
-367 unit and integration tests, 18 browser tests in Chromium, and [twelve recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
+370 unit and integration tests, 18 browser tests in Chromium, and [twelve recorded scenarios on a real n8n 2.49.9](docs/N8N.md). Branch coverage is
 83 % or more in every critical module. Details: [testing](docs/TESTING.md), [requirement status](docs/STATUS.md).
 
 ## Read more

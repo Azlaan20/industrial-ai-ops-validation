@@ -1,0 +1,82 @@
+{
+ "dataset": "holdout_6.json",
+ "engine": "3.2.0",
+ "mode": "embeddings",
+ "reviewer": "simulated, not a person",
+ "completed_without_manual_repair": {
+  "value": 1.0,
+  "hits": 103,
+  "of": 103,
+  "ci95": [
+   0.964,
+   1
+  ]
+ },
+ "final_states": {
+  "mock_dispatched": 40,
+  "rejected": 63
+ },
+ "unhandled_errors": [],
+ "replayed_requests_answered_with_the_same_incident": {
+  "value": 1.0,
+  "hits": 103,
+  "of": 103,
+  "ci95": [
+   0.964,
+   1
+  ]
+ },
+ "tickets_wrongly_marked_as_duplicate": 0,
+ "workflow_cases": [
+  {
+   "id": "H6-W1",
+   "type": "duplicate",
+   "expected": "H6-014",
+   "passed": false
+  },
+  {
+   "id": "H6-W2",
+   "type": "duplicate",
+   "expected": "H6-025",
+   "passed": false
+  },
+  {
+   "id": "H6-W3",
+   "type": "fail",
+   "count": 3,
+   "expected": "delivered",
+   "got": "delivered",
+   "source": "H6-059",
+   "passed": true
+  },
+  {
+   "id": "H6-W4",
+   "type": "fail",
+   "count": 9,
+   "expected": "dead_letter",
+   "got": "dead_letter",
+   "source": "H6-003",
+   "passed": true
+  },
+  {
+   "id": "H6-W5",
+   "type": "crash_after_receipt",
+   "count": 1,
+   "expected": "delivered",
+   "got": "delivered",
+   "source": "H6-008",
+   "passed": true
+  }
+ ],
+ "executions": {
+  "receipts": 42,
+  "repeat_deliveries_refused": 1,
+  "incidents_executed_twice": 0,
+  "without_approval": 0,
+  "reports_in_free_words_approved": 0
+ },
+ "audit_chain_intact": {
+  "intact": true,
+  "entries": 399
+ }
+}

@@ -71,7 +71,7 @@ And a slow worker may still hold a job that someone else has taken over. So the 
 2. `classifier.py` scores four categories with logistic regression on the sentence embedding and the rule scores. A safety score of 0.1
    is enough to raise a safety flag. Without a working model the service is restricted: rules still sort the reports, everything goes to the
    safety reviewer, and no report can lead to a work order. Orders that already exist do not depend on the model.
-3. `retrieval.py` ranks passages by BM25 and cosine similarity after filtering by equipment type and document version.
+3. `retrieval.py` ranks passages by BM25, cosine similarity and closeness to labelled old reports, after filtering by equipment type and document version.
 4. `claims.py` quotes only passages that clearly match, verbatim, and rechecks every quote against its source.
 5. `policy.py` turns flags into a review route. It is plain code. The classifier's safety score is one of its inputs and can only add caution.
 

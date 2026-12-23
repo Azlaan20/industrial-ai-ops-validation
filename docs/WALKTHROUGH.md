@@ -21,5 +21,5 @@ approve it. *Two people, and an order that consists of list entries only. Decisi
 
 **2:00, failure.** As `admin`, open **Jobs** and choose **Simulate an outage**, then approve a work order and watch the retries. Or show the [n8n run](n8n_run.json): an outage, a retry, a repeated request. *One approval leads to one execution at most.*
 
-**2:30, honesty.** Open the [evaluation](EVALUATION.md). *Five test sets, each scored once. Every one of them missed at least one gate, the last one the search: 0.859 instead of 0.90. The more important lesson is
+**2:30, honesty.** Open the [evaluation](EVALUATION.md). *Six test sets, each scored once. The first five each missed at least one gate. The sixth met them all, after labelled old reports were added to the search. The more important lesson is
 the approval: three rounds of better filters still let unsafe wording through. So the design changed, not the filter.*
