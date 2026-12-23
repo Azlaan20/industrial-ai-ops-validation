@@ -11,49 +11,49 @@
    "clients": 1,
    "seconds": 20.0,
    "approvals": "work orders only",
-   "requests": 931,
-   "requests_per_second": 46.5,
-   "incidents_per_second": 15.2,
+   "requests": 845,
+   "requests_per_second": 42.2,
+   "incidents_per_second": 13.8,
    "errors": 0,
    "errors_by_status": {},
    "latency": {
     "submit": {
-     "requests": 305,
-     "p50_ms": 29.1,
-     "p95_ms": 55.8,
-     "p99_ms": 69.2
+     "requests": 277,
+     "p50_ms": 34.2,
+     "p95_ms": 59.8,
+     "p99_ms": 70.5
     },
     "read": {
-     "requests": 305,
-     "p50_ms": 7.2,
-     "p95_ms": 23.3,
-     "p99_ms": 32.1
+     "requests": 277,
+     "p50_ms": 9.3,
+     "p95_ms": 26.4,
+     "p99_ms": 34.6
     },
     "order": {
-     "requests": 130,
-     "p50_ms": 18.5,
-     "p95_ms": 44.5,
-     "p99_ms": 119.9
+     "requests": 118,
+     "p50_ms": 21.7,
+     "p95_ms": 40.9,
+     "p99_ms": 52.4
     },
     "approve": {
-     "requests": 130,
-     "p50_ms": 16.8,
-     "p95_ms": 45.3,
-     "p99_ms": 62.3
+     "requests": 118,
+     "p50_ms": 20.2,
+     "p95_ms": 38.0,
+     "p99_ms": 48.9
     },
     "list": {
-     "requests": 61,
-     "p50_ms": 9.1,
-     "p95_ms": 24.9,
-     "p99_ms": 35.0
+     "requests": 55,
+     "p50_ms": 10.7,
+     "p95_ms": 16.6,
+     "p99_ms": 34.4
     }
    },
    "seconds_until_queue_empty": 0.0,
-   "server_cpu_cores_used": 1.38,
-   "server_peak_memory_mb": 265.7,
+   "server_cpu_cores_used": 1.51,
+   "server_peak_memory_mb": 266.3,
    "checks": {
-    "approved": 130,
-    "executed": 130,
+    "approved": 118,
+    "executed": 118,
     "executed_twice": 0,
     "without_approval": 0,
     "audit_intact": true
@@ -61,51 +61,51 @@
   },
   {
    "clients": 4,
-   "seconds": 21.3,
+   "seconds": 20.2,
    "approvals": "work orders only",
-   "requests": 496,
-   "requests_per_second": 23.3,
-   "incidents_per_second": 7.7,
+   "requests": 1620,
+   "requests_per_second": 80.3,
+   "incidents_per_second": 26.3,
    "errors": 0,
    "errors_by_status": {},
    "latency": {
     "submit": {
-     "requests": 164,
-     "p50_ms": 123.5,
-     "p95_ms": 405.3,
-     "p99_ms": 3580.2
+     "requests": 531,
+     "p50_ms": 66.1,
+     "p95_ms": 114.6,
+     "p99_ms": 151.0
     },
     "read": {
-     "requests": 164,
-     "p50_ms": 16.2,
-     "p95_ms": 89.8,
-     "p99_ms": 236.9
+     "requests": 531,
+     "p50_ms": 14.1,
+     "p95_ms": 53.6,
+     "p99_ms": 78.0
     },
     "order": {
-     "requests": 68,
-     "p50_ms": 187.5,
-     "p95_ms": 475.8,
-     "p99_ms": 6579.6
+     "requests": 227,
+     "p50_ms": 66.9,
+     "p95_ms": 119.7,
+     "p99_ms": 142.3
     },
     "approve": {
-     "requests": 68,
-     "p50_ms": 195.5,
-     "p95_ms": 450.2,
-     "p99_ms": 6682.6
+     "requests": 227,
+     "p50_ms": 63.7,
+     "p95_ms": 121.1,
+     "p99_ms": 142.6
     },
     "list": {
-     "requests": 32,
-     "p50_ms": 9.6,
-     "p95_ms": 76.2,
-     "p99_ms": 112.7
+     "requests": 104,
+     "p50_ms": 15.8,
+     "p95_ms": 59.3,
+     "p99_ms": 68.4
     }
    },
-   "seconds_until_queue_empty": 3.4,
-   "server_cpu_cores_used": 0.52,
-   "server_peak_memory_mb": 265.5,
+   "seconds_until_queue_empty": 0.2,
+   "server_cpu_cores_used": 2.15,
+   "server_peak_memory_mb": 265.6,
    "checks": {
-    "approved": 68,
-    "executed": 68,
+    "approved": 227,
+    "executed": 227,
     "executed_twice": 0,
     "without_approval": 0,
     "audit_intact": true
@@ -113,51 +113,51 @@
   },
   {
    "clients": 16,
-   "seconds": 20.4,
+   "seconds": 20.3,
    "approvals": "work orders only",
-   "requests": 1978,
-   "requests_per_second": 97.2,
-   "incidents_per_second": 32.1,
+   "requests": 2050,
+   "requests_per_second": 100.8,
+   "incidents_per_second": 33.1,
    "errors": 0,
    "errors_by_status": {},
    "latency": {
     "submit": {
-     "requests": 654,
-     "p50_ms": 196.3,
-     "p95_ms": 330.1,
-     "p99_ms": 447.0
+     "requests": 673,
+     "p50_ms": 198.6,
+     "p95_ms": 317.4,
+     "p99_ms": 449.4
     },
     "read": {
-     "requests": 654,
-     "p50_ms": 17.0,
-     "p95_ms": 51.9,
-     "p99_ms": 74.2
+     "requests": 673,
+     "p50_ms": 18.0,
+     "p95_ms": 65.6,
+     "p99_ms": 100.9
     },
     "order": {
-     "requests": 272,
-     "p50_ms": 267.5,
-     "p95_ms": 498.7,
-     "p99_ms": 754.1
+     "requests": 288,
+     "p50_ms": 271.8,
+     "p95_ms": 440.2,
+     "p99_ms": 520.9
     },
     "approve": {
-     "requests": 272,
-     "p50_ms": 277.7,
-     "p95_ms": 559.3,
-     "p99_ms": 1032.8
+     "requests": 288,
+     "p50_ms": 283.5,
+     "p95_ms": 472.0,
+     "p99_ms": 586.9
     },
     "list": {
-     "requests": 126,
-     "p50_ms": 26.5,
-     "p95_ms": 91.3,
-     "p99_ms": 128.8
+     "requests": 128,
+     "p50_ms": 28.2,
+     "p95_ms": 94.0,
+     "p99_ms": 104.3
     }
    },
-   "seconds_until_queue_empty": 5.2,
-   "server_cpu_cores_used": 2.13,
-   "server_peak_memory_mb": 265.7,
+   "seconds_until_queue_empty": 4.4,
+   "server_cpu_cores_used": 2.23,
+   "server_peak_memory_mb": 266.1,
    "checks": {
-    "approved": 272,
-    "executed": 272,
+    "approved": 288,
+    "executed": 288,
     "executed_twice": 0,
     "without_approval": 0,
     "audit_intact": true
