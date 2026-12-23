@@ -65,7 +65,7 @@ def main():
     args = parser.parse_args()
     bad = 0
     with ProcessPoolExecutor(2) as pool:
-        jobs = [pool.submit(starter, 0)] + [pool.submit(f, n) for n in (1, 2, 3) for f in (benchmark, workflow)]
+        jobs = [pool.submit(starter, 0)] + [pool.submit(f, n) for n in (1, 2, 3, 4, 5) for f in (benchmark, workflow)]
         for job in jobs:
             name, result = job.result()
             # The starter is compared with the values that came with it.

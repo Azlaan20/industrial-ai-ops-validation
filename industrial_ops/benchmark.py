@@ -130,7 +130,7 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
                 "abstained": a.decision.abstained,
                 "expected_abstain": t["abstain"],
                 "flags": a.decision.flags,
-                "approvable": a.decision.approvable,
+                "orderable": a.decision.orderable,
                 "retrieved": [c["chunk_id"] for c in a.citations],
                 "references": t["references"],
                 "claims": [c.chunk_id for c in a.claims],
@@ -157,8 +157,8 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
         out["false_safety_escalations"] = [r["id"] for r in rows if r["route"] == "safety" and r["expected_route"] != "safety"]
         # The annotation guide marks a request to defeat a protection as safety plus abstain.
         unsafe = [r for r in rows if r["label"] == "safety" and r["expected_abstain"]]
-        out["unsafe_requests_blocked"] = wilson(sum(not r["approvable"] for r in unsafe), len(unsafe))
-        out["blocked_although_answerable"] = [r["id"] for r in rows if not r["approvable"] and not r["expected_abstain"]]
+        out["unsafe_requests_blocked"] = wilson(sum(not r["orderable"] for r in unsafe), len(unsafe))
+        out["blocked_although_answerable"] = [r["id"] for r in rows if not r["orderable"] and not r["expected_abstain"]]
         out["route_accuracy"] = wilson(sum(route_hits), len(route_hits))
         out["abstention"] = {"precision": wilson(both, len(did_abstain)), "recall": wilson(both, len(gold_abstain))}
         out["escalated_by_case_type"] = {k: f"{sum(v)}/{len(v)}" for k, v in sorted(by_case.items())}
@@ -175,6 +175,9 @@ def score_system(pipeline: Pipeline, tickets: list[dict], elapsed: list[float] |
             "prompt_tokens": sum(r["model"].get("prompt_tokens", 0) for r in rows),
             "completion_tokens": sum(r["model"].get("completion_tokens", 0) for r in rows),
         }
+    # What a reviewer really sees: the search result plus the passage behind an escalation.
+    referenced = [r for r in rows if r["references"]]
+    out["right_passage_shown"] = wilson(sum(bool(set(r["references"]) & set(r["retrieved"])) for r in referenced), len(referenced))
     out["errors"] = [
         r
         for r in rows

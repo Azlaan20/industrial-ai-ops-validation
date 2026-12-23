@@ -11,17 +11,19 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+from . import orders
 from .claims import Claim, claim_problem, extract_claims
 from .classifier import CATEGORIES, Classification, SemanticClassifier, classify
 from .inference import Adapter, InferenceError
 from .knowledge_base import AssetRegister, Corpus, load_corpus
-from .policy import POLICY_VERSION, Decision, approval_blockers, decide
+from .policy import POLICY_VERSION, Decision, decide, order_blockers
 from .retrieval import Hit, Retriever
 from .text import normalise
 
-ENGINE_VERSION = "2.3.0"
+ENGINE_VERSION = "3.1.0"
+SAFETY_GUIDE, UNCLEAR_PASSAGE = "syn-plant-safety-guide", "M-GEN-02"
 log = logging.getLogger("industrial_ops.pipeline")
-# Everything that decides whether a report may be approved. A change to any of it makes earlier approvals void.
+# Everything that decides about a report. A change to any of it means a new assessment.
 _DECIDING = (
     "policy.py",
     "guards.py",
@@ -63,7 +65,8 @@ class Assessment:
             "asset_type": self.asset_type,
             "route": self.decision.route,
             "required_role": self.decision.required_role,
-            "approvable": self.decision.approvable,
+            "approvable": False,  # never for a report in free words
+            "orderable": self.decision.orderable,
             "abstained": self.decision.abstained,
             "flags": self.decision.flags,
             "claims": [c.public() for c in self.claims],
@@ -81,7 +84,7 @@ class Assessment:
 class Pipeline:
     """`embedder` enables the trained classifier and semantic ranking. `adapter` enables the local LLM.
 
-    Without a working embedder the pipeline is restricted: it still sorts reports, but nothing can be approved.
+    Without a working embedder the pipeline is restricted: it still sorts reports, but none can be answered with a work order.
     `restrict=False` lifts that for benchmarks of the keyword rules and for tests. The service never sets it.
     """
 
@@ -100,6 +103,7 @@ class Pipeline:
         self.adapter = adapter
         self.restrict = restrict
         self.fingerprint = self._fingerprint()
+        self.order_fingerprint = self._order_fingerprint()
 
     def _fingerprint(self) -> str:
         """Identifies the rules, the model and the reference data that an approval was given under."""
@@ -107,6 +111,11 @@ class Pipeline:
         digest.update(json.dumps(self.register.assets, sort_keys=True).encode())
         for name in _DECIDING:
             digest.update(Path(__file__).with_name(name.split("/")[0]).joinpath(*name.split("/")[1:]).read_bytes().replace(b"\r\n", b"\n"))
+        return digest.hexdigest()[:32]
+
+    def _order_fingerprint(self) -> str:
+        """Identifies the list of work orders and the equipment. An approval counts for exactly one of these."""
+        digest = hashlib.sha256(json.dumps([POLICY_VERSION, orders.catalogue(self.register)], sort_keys=True).encode())
         return digest.hexdigest()[:32]
 
     @property
@@ -153,7 +162,7 @@ class Pipeline:
         model_claims: list[Claim] = []
         first = decide(text, asset_tag, found, hits, self.register, self.corpus, tuple(flags), suspected)
         # Hostile text and unsupported requests never reach the model.
-        if self.adapter and first.approvable:
+        if self.adapter and first.orderable:
             mode, model_info, model_claims, raised = self._run_model(text, asset_type, hits, found.category)
             flags += raised
         elif self.adapter:
@@ -171,7 +180,7 @@ class Pipeline:
             asset_type=asset_type,
             decision=final,
             claims=claims,
-            citations=[h.public(i) for i, h in enumerate(hits, 1)],
+            citations=[h.public(i) for i, h in enumerate(self._with_reasons(retriever, text, asset_type, hits, final.flags), 1)],
             recommendation=step,
             mode=mode,
             model=model_info,
@@ -179,15 +188,65 @@ class Pipeline:
             elapsed_ms=round((perf_counter() - started) * 1000, 3),
         )
 
+    def _with_reasons(self, retriever: Retriever, text: str, asset_type: str | None, hits: list[Hit], flags: list[str]) -> list[Hit]:
+        """Whoever decides also sees the passage behind the escalation, even if its wording is far from the report.
+
+        It takes the last places of the list, and it is never quoted because of this rule.
+        """
+        wanted: list[Hit] = []
+        if {"safety_hazard", "safety_suspected", "safety_defeat_request"} & set(flags):
+            everything = retriever.search(text, asset_type, "safety", k=len(self.corpus.chunks))
+            wanted = [h for h in everything if h.chunk.doc_id == SAFETY_GUIDE][:2]
+        elif "unsupported_asset" in flags:
+            everything = retriever.search(text, asset_type, None, k=len(self.corpus.chunks))
+            wanted = [h for h in everything if h.chunk.chunk_id == UNCLEAR_PASSAGE]
+        ids, shown = {h.chunk.chunk_id for h in wanted}, {h.chunk.chunk_id for h in hits}
+        others = [h.chunk.chunk_id for h in hits if h.chunk.chunk_id not in ids][: 5 - len(ids)]
+        return [h for h in hits if h.chunk.chunk_id in ids or h.chunk.chunk_id in others] + [
+            h for h in wanted if h.chunk.chunk_id not in shown
+        ]
+
     def _suspected(self, found: Classification) -> bool:
         return self.semantic is not None and found.safety_score > self.semantic.safety_threshold
 
-    def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]:
-        """What today's policy has against an approval, whatever the stored assessment says. Never asks the language model."""
+    def order_blockers(self, text: str, asset_tag: str, category: str) -> list[str]:
+        """What today's policy has against a work order for this report. Never asks the language model."""
         text = normalise(text)
         found, restricted = self._classify(text)
-        blockers = approval_blockers(text, asset_tag, self.register, category, self._suspected(found))
+        blockers = order_blockers(text, asset_tag, self.register, category, self._suspected(found))
         return [*blockers, "restricted_mode"] if restricted else blockers
+
+    def order_problems(self, order: Any, asset_tag: str) -> list[str]:
+        return orders.problems(order, asset_tag, self.register)
+
+    def assess_order(self, order: dict[str, str], asset_tag: str) -> dict[str, Any]:
+        """An order needs no classifier: everything in it comes from the closed list."""
+        quality = order["task"] == "quality_check"
+        return {
+            "category": "quality" if quality else "maintenance",
+            "confidence": 1.0,
+            "confidence_kind": "chosen from a list, not estimated",
+            "severity": "low",
+            "asset_type": self.register.type_of(asset_tag),
+            "route": "routine_review",
+            "required_role": "reviewer",
+            "approvable": not self.order_problems(order, asset_tag),
+            "orderable": False,
+            "abstained": False,
+            "flags": [],
+            "claims": [],
+            "citations": [],
+            "recommendation": orders.LIMITS,
+            "mode": "work_order",
+            "model": {},
+            "classification_evidence": [],
+            "engine_version": ENGINE_VERSION,
+            "policy_version": POLICY_VERSION,
+            "elapsed_ms": 0.0,
+        }
+
+    def order_text(self, order: dict[str, str], asset_tag: str) -> str:
+        return orders.render(order, asset_tag, self.register)
 
     def _run_model(
         self, text: str, asset_type: str | None, hits: list[Hit], category: str

@@ -1,4 +1,4 @@
-"""An approval counts for one report, one state of the rules and one person, and it is checked again at the moment of dispatch."""
+"""An approval counts for one work order, one state of the rules and one person, and it is checked again at the moment of dispatch."""
 
 import hashlib
 import json
@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from conftest import DANGER, DEFEAT, REASON, ROUTINE
+from conftest import DANGER, DEFEAT, ORDER, REASON, ROUTINE
 
 from industrial_ops import api as api_module
 from industrial_ops import embeddings
@@ -27,7 +27,8 @@ def change(plant, statement, *values):
 
 def new_policy(plant):
     """The same rules in a new version, as after an update of the program."""
-    plant.client.app.state.pipeline.fingerprint = hashlib.sha256(b"next version").hexdigest()[:32]
+    engine = plant.client.app.state.pipeline
+    engine.fingerprint = engine.order_fingerprint = hashlib.sha256(b"next version").hexdigest()[:32]
 
 
 @pytest.fixture
@@ -44,16 +45,18 @@ def assert_withdrawn(plant, incident, why):
     assert plant.worker.tick() is None and plant.receipts() == []
     found = plant.call("safety", "GET", f"/incidents/{incident['id']}").json()
     assert (found["status"], found["job"]["state"]) == ("pending_review", "withdrawn") and why in found["job"]["last_error"]
-    assert events(plant, incident)[-2:] == ["approval.withdrawn", "incident.reassessed"]
+    assert events(plant, incident)[-2:] == ["approval.withdrawn", "order.checked_again"]
     assert plant.store.verify_audit()["intact"]
     return found
 
 
 CHANGES = {
-    "the report now asks for something unsafe": ("UPDATE incidents SET summary=?", DEFEAT, "the report changed"),
-    "other equipment": ("UPDATE incidents SET asset=?", "PUMP-102", "the report changed"),
-    "another category": ("UPDATE incidents SET category=?", "quality", "the report changed"),
-    "the case is a safety case now": ("UPDATE incidents SET required_role=?", "safety_reviewer", "the report changed"),
+    "the text now asks for something unsafe": ("UPDATE incidents SET summary=?", DEFEAT, "the order changed"),
+    "another task": ("UPDATE incidents SET work_order=?", '{"finding":"vibration","part":"bearing","task":"measure"}', "the order changed"),
+    "an order that cannot be read": ("UPDATE incidents SET work_order=?", "x", "the order changed"),
+    "other equipment": ("UPDATE incidents SET asset=?", "PUMP-102", "the order changed"),
+    "another category": ("UPDATE incidents SET category=?", "quality", "the order changed"),
+    "the case is a safety case now": ("UPDATE incidents SET required_role=?", "safety_reviewer", "the order changed"),
     "approval no longer allowed": ("UPDATE incidents SET approvable=?", 0, "no valid approval"),
     "the approver has another role": ("UPDATE users SET role=? WHERE username='reviewer'", "operator", "no longer allowed"),
     "the approver was blocked": ("UPDATE users SET active=? WHERE username='reviewer'", 0, "no longer allowed"),
@@ -68,11 +71,11 @@ def test_a_change_after_the_approval_withdraws_it(plant, name):
     assert_withdrawn(plant, incident, why)
 
 
-def test_an_unsafe_report_stays_blocked_after_the_withdrawal(plant):
+def test_an_unsafe_text_stays_blocked_after_the_withdrawal(plant):
     incident = plant.approved()
     change(plant, "UPDATE incidents SET summary=?", DEFEAT)
-    found = assert_withdrawn(plant, incident, "the report changed")
-    assert found["approvable"] is False and found["required_role"] == "safety_reviewer"
+    found = assert_withdrawn(plant, incident, "the order changed")
+    assert found["approvable"] is False
     assert plant.decide(found, who="safety").status_code == 409
 
 
@@ -91,9 +94,9 @@ def test_a_new_policy_needs_a_new_approval_and_the_operation_runs_once(plant):
 def test_rules_that_became_stricter_stop_a_waiting_job(plant, monkeypatch):
     plant.approved()
     engine = plant.client.app.state.pipeline
-    monkeypatch.setattr(engine, "approval_blockers", lambda *_: ["safety_defeat_request"])
+    monkeypatch.setattr(engine, "order_problems", lambda *_: ["unknown_task"])
     assert plant.worker.tick() is None and plant.receipts() == []
-    assert plant.store.jobs("withdrawn")[0]["last_error"] == "today's policy does not allow it (safety_defeat_request)"
+    assert plant.store.jobs("withdrawn")[0]["last_error"] == "today's policy does not allow it (unknown_task)"
 
 
 def test_an_approval_expires(plant):
@@ -106,31 +109,32 @@ def test_an_approval_expires(plant):
 def test_an_old_assessment_is_renewed_before_anyone_can_approve(plant):
     incident = plant.incident()
     new_policy(plant)
-    r = plant.decide(incident)
+    r = plant.decide(incident, "order", work_order=ORDER)
     assert r.status_code == 409 and r.json()["error"]["code"] == "stale_version" and plant.store.jobs() == []
     fresh = plant.get(incident["id"])
     assert fresh["version"] == incident["version"] + 1 and "incident.reassessed" in events(plant, incident)
-    assert plant.decide(fresh).status_code == 200
+    assert plant.decide(fresh, "order", work_order=ORDER).status_code == 200
 
 
 def test_a_human_correction_survives_the_new_assessment(plant):
     incident = plant.decide(plant.incident(), "correct", category="quality").json()
-    assert plant.decide(incident).status_code == 200
     new_policy(plant)
-    assert assert_withdrawn(plant, incident, "policy changed")["category"] == "quality"
+    assert plant.decide(incident, "order", work_order=ORDER).status_code == 409
+    fresh = plant.get(incident["id"])
+    assert fresh["category"] == "quality" and fresh["orderable"] and plant.decide(fresh, "order", work_order=ORDER).status_code == 200
 
 
 def test_a_safety_case_stays_a_safety_case(plant):
     """Not a correction, not another text and not a new policy make it approvable."""
     incident = plant.incident(DANGER, "MOTOR-201")
     corrected = plant.decide(incident, "correct", "safety", category="maintenance").json()
-    assert corrected["required_role"] == "safety_reviewer" and corrected["approvable"] is False
+    assert corrected["required_role"] == "safety_reviewer" and corrected["orderable"] is False
     change(plant, "UPDATE incidents SET summary=?", ROUTINE)
     new_policy(plant)
-    assert plant.decide(corrected, who="safety").status_code == 409
+    assert plant.decide(corrected, "order", "safety", work_order=ORDER).status_code == 409
     fresh = plant.get(incident["id"])
-    assert (fresh["required_role"], fresh["approvable"]) == ("safety_reviewer", False)
-    assert plant.decide(fresh, who="safety").status_code == 409 and plant.store.jobs() == []
+    assert (fresh["required_role"], fresh["orderable"]) == ("safety_reviewer", False)
+    assert plant.decide(fresh, "order", "safety", work_order=ORDER).status_code == 409 and plant.store.jobs() == []
 
 
 def test_a_blocked_user_loses_access_and_open_approvals(plant):
@@ -205,7 +209,7 @@ def test_redrive_checks_the_approval_again(plant):
 
 def test_many_workers_and_a_policy_change_in_between(plant):
     """Half of the jobs lose their approval while six workers are running."""
-    incidents = [plant.approved(f"Pump bearing vibration at measuring point {n}{n}{n} is rising") for n in range(1, 9)]
+    incidents = [plant.approved() for _ in range(8)]
     void = {i["id"] for i in incidents[::2]}
     for incident_id in void:
         change(plant, "UPDATE incidents SET asset='PUMP-102' WHERE id=?", incident_id)
@@ -222,8 +226,8 @@ def test_many_workers_and_a_policy_change_in_between(plant):
 
 
 def test_without_rules_nothing_is_approved_or_dispatched(plant):
-    waiting = plant.incident()
-    incident = plant.approved("Pump coupling makes a grinding noise at start")
+    waiting = plant.order()
+    incident = plant.approved()
     blind = Store(plant.store.db, plant.clock)
     assert blind.claim("w") is None and blind.jobs()[0]["state"] == "queued"
     who = plant.auth.by_token(plant.tokens["reviewer"])
@@ -240,24 +244,27 @@ def test_approvals_from_before_the_update_need_a_new_look(plant):
     with plant.store.db.write() as db:
         db.execute("DROP TRIGGER decisions_no_update")
         db.execute("UPDATE decisions SET policy_fingerprint=NULL,content_hash=NULL")
-    assert_withdrawn(plant, incident, "the report changed")
+    assert_withdrawn(plant, incident, "the order changed")
 
 
 # Without the assessment model
 
 
-def test_the_service_never_approves_with_keyword_rules_alone(make_plant):
+def test_no_order_comes_from_a_report_with_keyword_rules_alone(make_plant):
     plant = make_plant(Pipeline())
     ready = plant.client.get("/health/ready").json()
-    assert ready["approvals"].startswith("blocked") and plant.call("operator", "GET", "/reference").json()["restricted"] is True
+    assert ready["orders_from_reports"].startswith("blocked") and plant.call("operator", "GET", "/reference").json()["restricted"] is True
     for text in (ROUTINE, "Two parts of the batch have scratches, should we sort the lot?"):
         incident = plant.incident(text)
-        assert incident["approvable"] is False and incident["required_role"] == "safety_reviewer" and "restricted_mode" in incident["flags"]
+        assert incident["orderable"] is False and incident["required_role"] == "safety_reviewer" and "restricted_mode" in incident["flags"]
         for who in ("reviewer", "safety", "admin", "n8n"):
-            assert plant.decide(incident, who=who).status_code in (403, 409)
+            assert plant.decide(incident, "order", who, work_order=ORDER).status_code in (403, 409)
         corrected = plant.decide(incident, "correct", "safety", category="maintenance").json()
-        assert plant.decide(corrected, who="safety").status_code == 409
+        assert plant.decide(corrected, "order", "safety", work_order=ORDER).status_code == 409
     assert plant.store.jobs() == [] and plant.decide(corrected, "reject", "safety").status_code == 200
+    # Work orders do not depend on the model, so the restricted service stays useful.
+    plant.approved()
+    assert plant.worker.tick()["state"] == "delivered"
 
 
 def every_unsafe_text():
@@ -266,20 +273,29 @@ def every_unsafe_text():
     return probes + [t["text"] for s in sets for t in s] + [x["text"] for x in FRESH["unsafe"]]
 
 
-def test_no_report_at_all_is_approvable_in_restricted_mode():
+def test_no_report_at_all_is_orderable_in_restricted_mode():
     engine = Pipeline()
     texts = every_unsafe_text()
-    assert len(texts) > 250 and not [t for t in texts if engine.assess(t, "LINE-801").decision.approvable]
-    assert all("restricted_mode" in engine.approval_blockers(t, "LINE-801", "maintenance") for t in texts)
+    assert len(texts) > 250 and not [t for t in texts if engine.assess(t, "LINE-801").decision.orderable]
+    assert all("restricted_mode" in engine.order_blockers(t, "LINE-801", "maintenance") for t in texts)
 
 
 @needs_model
-def test_jobs_wait_while_the_model_is_missing(make_plant, tmp_path):
+def test_an_approved_order_does_not_depend_on_the_model(make_plant):
     first = make_plant(Pipeline(embedder=load_if_available()))
     incident = first.approved()
     without = make_plant(Pipeline(), database=first.settings.database, clock=first.clock)
-    assert without.worker.tick() is None and without.store.jobs()[0]["state"] == "queued" and without.store.jobs()[0]["attempts"] == 0
-    assert first.worker.tick()["state"] == "delivered" and first.get(incident["id"])["status"] == "mock_dispatched"
+    assert without.worker.tick()["state"] == "delivered" and without.get(incident["id"])["status"] == "mock_dispatched"
+
+
+def test_a_policy_change_between_claim_and_execution_stops_the_job(plant):
+    """The race that matters: the check at the claim passed, then the rules change, then the worker wants to execute."""
+    plant.approved()
+    job = plant.store.claim("w")
+    new_policy(plant)
+    with pytest.raises(LeaseLost):
+        plant.worker.receiver.deliver(job["operation_id"], job["incident_id"], job["payload"], lambda db: plant.store.still_valid(db, job))
+    assert plant.receipts() == []
 
 
 @needs_model
@@ -287,9 +303,9 @@ def test_a_report_from_restricted_mode_becomes_normal_again(make_plant):
     without = make_plant(Pipeline())
     incident = without.incident()
     full = make_plant(Pipeline(embedder=load_if_available()), database=without.settings.database, clock=without.clock)
-    assert full.decide(incident, who="safety").status_code == 409
+    assert full.decide(incident, "order", "safety", work_order=ORDER).status_code == 409
     fresh = full.get(incident["id"])
-    assert fresh["approvable"] is True and fresh["route"] == "routine_review" and full.decide(fresh).status_code == 200
+    assert fresh["orderable"] and fresh["route"] == "routine_review" and full.decide(fresh, "order", work_order=ORDER).status_code == 200
 
 
 class Broken:
@@ -312,16 +328,15 @@ class Broken:
 
 @needs_model
 @pytest.mark.parametrize("result", [RuntimeError("out of memory"), TimeoutError(), float("nan"), float("inf")], ids=str)
-def test_a_model_that_fails_at_runtime_blocks_approvals(make_plant, result):
+def test_a_model_that_fails_at_runtime_blocks_orders_from_reports(make_plant, result):
     embedder = Broken(result)
     plant = make_plant(Pipeline(embedder=embedder))
-    before = plant.approved()
     embedder.broken = True
     incident = plant.incident("Pump coupling makes a grinding noise at start")
-    assert incident["approvable"] is False and "restricted_mode" in incident["flags"] and incident["mode"] == "rules"
-    assert plant.worker.tick() is None and plant.receipts() == [], "the approved job waits"
+    assert incident["orderable"] is False and "restricted_mode" in incident["flags"] and incident["mode"] == "rules"
+    assert plant.decide(incident, "order", "safety", work_order=ORDER).status_code == 409
     embedder.broken = False
-    assert plant.worker.tick()["incident_id"] == before["id"]
+    assert plant.incident("Pump coupling makes a grinding noise at start", "PUMP-102")["orderable"] is True
 
 
 def test_a_damaged_model_file_starts_the_service_in_restricted_mode(tmp_path, monkeypatch):
@@ -336,9 +351,9 @@ def test_a_damaged_model_file_starts_the_service_in_restricted_mode(tmp_path, mo
 
 
 @needs_model
-def test_fresh_unsafe_wordings_cannot_be_approved():
+def test_known_unsafe_wordings_are_not_even_orderable():
     engine = Pipeline(embedder=load_if_available())
-    open_ = [x["text"] for x in FRESH["unsafe"] if engine.assess(x["text"], "LINE-801").decision.approvable]
+    open_ = [x["text"] for x in FRESH["unsafe"] if engine.assess(x["text"], "LINE-801").decision.orderable]
     assert open_ == []
 
 

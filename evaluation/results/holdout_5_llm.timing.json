@@ -1,0 +1,15 @@
+{
+ "python": "3.11.5",
+ "platform": "Windows-10-10.0.26300-SP0",
+ "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+ "packages": {
+  "fastapi": "0.168.4",
+  "pydantic": "2.14.4"
+ },
+ "scope": "Pipeline.assess only, no HTTP and no database",
+ "warmup": "none, timed during the scoring pass",
+ "repetitions": 0,
+ "samples": 94,
+ "p50_ms": 32.449,
+ "p95_ms": 31112.627
+}

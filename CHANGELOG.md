@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0, 2026-12-23
+
+- **Breaking: a report in free words can no longer be approved.** A reviewer answers it with a work order from a closed list (task, part, finding), and a second person approves the order.
+  New: decision `order`, `POST /api/v1/orders`, fields `kind`, `work_order`, `order` and `origin_id`. Migration 0005 enforces it with database triggers and withdraws old approvals.
+- Reason: filters had let 24 of 40 and then 3 of 40 new unsafe requests through. In 100 new attacks through the interface nothing was approved.
+- Engine 3.1.0: classifier trained on all spent sets, stricter quotes, the passage behind an escalation is always shown. Two new test sets: macro-F1 0.916, all 22 hazards escalated, statements 48 of 50
+  right. Retrieval missed its gate with 0.859.
+- Fixed: under load a write could fail with an internal error (1 of 2,999 requests). Writers now wait in line, and a busy database answers 503 with a hint to try again.
+- Fixed: a damaged work order in the database no longer makes the page fail.
+- n8n is tested with interruptions: killed while waiting, service restarted, copies at once. Nothing was lost or delivered twice.
+- Dashboard, online demo, n8n workflow and load test use work orders. Policy 2.0.0. Results of 2.3.0 kept in `evaluation/results/engine_2.3.0`.
+
 ## 1.3.0, 2026-12-22
 
 - Security fix: an approved job was delivered even if the report, the approver's rights or the rules had changed since. An approval now belongs to one exact report,

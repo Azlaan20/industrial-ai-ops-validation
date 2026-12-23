@@ -99,6 +99,28 @@ jobs:
       - run: docker compose --profile n8n down --volumes
         if: always()
 
+  n8n:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - run: uv sync --frozen --python 3.12
+      - run: uv run --frozen python -m industrial_ops.cli fetch-model
+      # Without a lockfile on purpose: a lock of n8n's 2,000 packages would only serve this job, which has no secrets and read-only rights.
+      - name: Install the pinned n8n
+        run: | # zizmor: ignore[adhoc-packages]
+          node --version
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/n8n" "n8n@$(cat n8n/VERSION)"
+      - name: Twelve scenarios against the running service
+        run: uv run --frozen python n8n/run_local.py --n8n "$RUNNER_TEMP/n8n/node_modules/.bin/n8n" --record n8n_run.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: n8n-run, path: n8n_run.json }
+
   supply-chain:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

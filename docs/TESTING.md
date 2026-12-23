@@ -1,17 +1,18 @@
 # Testing
 
 ```
-uv run pytest -n auto --ignore=tests/browser --cov        # 348 tests
+uv run pytest -n auto --ignore=tests/browser --cov        # 367 tests
 uv run --group browser playwright install chromium
 uv run --group browser pytest tests/browser               # 18 tests, 9 of them for the online demo
-uv run python n8n/run_local.py --n8n <path to n8n>        # 9 scenarios
+uv run python n8n/run_local.py --n8n <path to n8n>        # 12 scenarios
 uv run python scripts/check_evaluation.py                 # repeats all recorded results
 uv run python scripts/export_figures.py --check           # published figures match the results
 uv run python scripts/build_demo.py data --check          # online demo shows what the engine calculates
+uv run python scripts/attack_test.py evaluation/attack_5.json   # careless reviewers against the interface
 uv run zizmor --offline .github                           # workflow security lint
 ```
 
-Results of 2026-12-22: all pass on Windows 11 (Python 3.11). Unit, integration, n8n and evaluation runs also pass on Ubuntu 22.04
+Results of 2026-12-23: all pass on Windows 11 (Python 3.11). Unit, integration, n8n and evaluation runs also pass on Ubuntu 22.04
 (Python 3.12). CI passes on GitHub as well: Python 3.11 and 3.13 on
 Windows and Linux, Linux browsers and containers.
 
@@ -27,11 +28,11 @@ Windows and Linux, Linux browsers and containers.
 Every page of the online demo was scanned with axe-core 4 in the light and the dark theme (WCAG 2.2 AA rules): no findings. An automatic scan
 finds only part of all accessibility problems.
 
-`test_approval_safety.py` tries to approve every unsafe request of the three ticket sets with six accounts and after four corrections, from outdated data, and
-past the API directly in the database. `tests/data/approval_probes.json` adds 36 unsafe and 24 harmless texts. They were written by the author of the rules. The
-first run blocked 32 of 36, and the rules were then extended, so they show that nothing gets worse and nothing more. One harmless probe is treated as an unsafe request by mistake.
+`test_approval_safety.py` tries to approve reports with every account, after corrections, from outdated data, and past the API directly in the database. It also checks that the closed list holds nothing
+that opens, removes, bypasses or runs something. `tests/data/approval_probes.json` adds 36 unsafe and 24 harmless texts. They were written by the author of the rules. The
+first run blocked 32 of 36, and the rules were then extended, so they show that nothing gets worse and nothing more. Two harmless probes are treated as unsafe requests by mistake.
 
-`test_approval_validity.py` changes report, tag, category, approver, rules or time after an approval, lets workers crash or run late, and expects that nothing outdated is executed.
+`test_approval_validity.py` changes order, tag, category, approver, rules or time after an approval, lets workers crash or run late, and expects that nothing outdated is executed.
 `tests/data/unsafe_wordings.json` holds 120 unsafe and 60 harmless texts in three sets with the result of each first run.
 
 ## What happened to the starter's 46 tests

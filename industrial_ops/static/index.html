@@ -39,8 +39,8 @@
   <section id="view-signin" class="welcome">
     <div class="pitch">
       <h2>Reports sorted. Evidence quoted. People decide.</h2>
-      <p>Every incident report is matched with the passages that apply. Fixed rules choose who has to look at it. Nothing is dispatched until that person approves.</p>
-      <ol class="flow" aria-label="How a report moves"><li>Report</li><li>Evidence</li><li>Policy</li><li>Person</li><li>Mock dispatch</li></ol>
+      <p>Every incident report is matched with the passages that apply. Fixed rules choose who has to look at it. A report in free words is never approved. A reviewer answers it with a work order from a fixed list, and a second person approves that order.</p>
+      <ol class="flow" aria-label="How a report moves"><li>Report</li><li>Evidence</li><li>Policy</li><li>Work order</li><li>Second person</li><li>Mock dispatch</li></ol>
     </div>
     <div id="signin-card" class="card">
       <h2>Sign in</h2>
@@ -84,7 +84,7 @@
 
   <section id="view-jobs" class="card" hidden>
     <h2>Mock dispatch jobs</h2>
-    <p class="hint">A job exists only for an approved incident. Delivery writes a record in the local database and does nothing else.</p>
+    <p class="hint">A job exists only for a work order that a second person approved. Delivery writes a record in the local database and does nothing else.</p>
     <div id="fault" class="actions" hidden><button id="outage" type="button" class="quiet">Simulate an outage</button><span class="hint">The next four deliveries fail, so the retries and the dead letter become visible.</span></div>
     <div id="jobs"></div>
   </section>
@@ -99,6 +99,12 @@
     <div id="correct-fields" hidden>
       <label for="c-category">Correct category</label><select id="c-category"></select>
       <label for="c-asset">Correct equipment tag</label><input id="c-asset" list="assets" maxlength="64">
+    </div>
+    <div id="order-fields" hidden>
+      <label for="o-task">Task</label><select id="o-task"></select>
+      <label for="o-part">Part</label><select id="o-part"></select>
+      <label for="o-finding">Reported finding</label><select id="o-finding"></select>
+      <p class="hint">The order contains only these choices. Another person has to approve it.</p>
     </div>
     <label for="reason">Reason</label><textarea id="reason" rows="4" minlength="12" maxlength="400" required></textarea>
     <p class="hint">At least 12 characters. The reason is stored permanently in the audit log.</p>

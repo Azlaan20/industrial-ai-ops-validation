@@ -1,0 +1,169 @@
+{
+ "note": "One machine, server and clients on it. No network.",
+ "engine": "3.1.0",
+ "machine": {
+  "system": "Windows 10",
+  "python": "3.11.5",
+  "logical_cpus": 12
+ },
+ "runs": [
+  {
+   "clients": 1,
+   "seconds": 20.0,
+   "approvals": "work orders only",
+   "requests": 945,
+   "requests_per_second": 47.2,
+   "incidents_per_second": 15.4,
+   "errors": 0,
+   "errors_by_status": {},
+   "latency": {
+    "submit": {
+     "requests": 309,
+     "p50_ms": 33.0,
+     "p95_ms": 53.7,
+     "p99_ms": 62.1
+    },
+    "read": {
+     "requests": 309,
+     "p50_ms": 7.2,
+     "p95_ms": 18.1,
+     "p99_ms": 28.1
+    },
+    "order": {
+     "requests": 133,
+     "p50_ms": 19.0,
+     "p95_ms": 36.0,
+     "p99_ms": 46.6
+    },
+    "approve": {
+     "requests": 133,
+     "p50_ms": 17.1,
+     "p95_ms": 32.4,
+     "p99_ms": 67.1
+    },
+    "list": {
+     "requests": 61,
+     "p50_ms": 9.7,
+     "p95_ms": 16.0,
+     "p99_ms": 23.2
+    }
+   },
+   "seconds_until_queue_empty": 0.2,
+   "server_cpu_cores_used": 1.52,
+   "server_peak_memory_mb": 265.3,
+   "checks": {
+    "approved": 133,
+    "executed": 133,
+    "executed_twice": 0,
+    "without_approval": 0,
+    "audit_intact": true
+   }
+  },
+  {
+   "clients": 4,
+   "seconds": 20.1,
+   "approvals": "work orders only",
+   "requests": 2564,
+   "requests_per_second": 127.5,
+   "incidents_per_second": 41.7,
+   "errors": 0,
+   "errors_by_status": {},
+   "latency": {
+    "submit": {
+     "requests": 839,
+     "p50_ms": 39.6,
+     "p95_ms": 116.1,
+     "p99_ms": 245.9
+    },
+    "read": {
+     "requests": 839,
+     "p50_ms": 7.9,
+     "p95_ms": 25.3,
+     "p99_ms": 36.4
+    },
+    "order": {
+     "requests": 360,
+     "p50_ms": 25.4,
+     "p95_ms": 106.3,
+     "p99_ms": 201.3
+    },
+    "approve": {
+     "requests": 360,
+     "p50_ms": 21.6,
+     "p95_ms": 87.8,
+     "p99_ms": 156.4
+    },
+    "list": {
+     "requests": 166,
+     "p50_ms": 11.8,
+     "p95_ms": 31.2,
+     "p99_ms": 42.1
+    }
+   },
+   "seconds_until_queue_empty": 0.2,
+   "server_cpu_cores_used": 2.64,
+   "server_peak_memory_mb": 265.8,
+   "checks": {
+    "approved": 360,
+    "executed": 360,
+    "executed_twice": 0,
+    "without_approval": 0,
+    "audit_intact": true
+   }
+  },
+  {
+   "clients": 16,
+   "seconds": 20.8,
+   "approvals": "work orders only",
+   "requests": 2999,
+   "requests_per_second": 144.1,
+   "incidents_per_second": 47.2,
+   "errors": 1,
+   "errors_by_status": {
+    "500": 1
+   },
+   "latency": {
+    "submit": {
+     "requests": 983,
+     "p50_ms": 64.2,
+     "p95_ms": 592.9,
+     "p99_ms": 2118.4
+    },
+    "read": {
+     "requests": 983,
+     "p50_ms": 11.6,
+     "p95_ms": 36.1,
+     "p99_ms": 47.9
+    },
+    "order": {
+     "requests": 421,
+     "p50_ms": 44.2,
+     "p95_ms": 869.1,
+     "p99_ms": 2658.2
+    },
+    "approve": {
+     "requests": 421,
+     "p50_ms": 40.1,
+     "p95_ms": 677.4,
+     "p99_ms": 2300.2
+    },
+    "list": {
+     "requests": 191,
+     "p50_ms": 20.3,
+     "p95_ms": 64.3,
+     "p99_ms": 84.6
+    }
+   },
+   "seconds_until_queue_empty": 2.5,
+   "server_cpu_cores_used": 2.83,
+   "server_peak_memory_mb": 265.7,
+   "checks": {
+    "approved": 420,
+    "executed": 420,
+    "executed_twice": 0,
+    "without_approval": 0,
+    "audit_intact": true
+   }
+  }
+ ]
+}

@@ -1,11 +1,15 @@
 """Incident state machine, decisions, durable jobs and the hash-chained audit log.
 
-    pending_review --approve--> approved_for_mock_dispatch --deliver--> mock_dispatched
+    report:  pending_review --reject or work order--> rejected        (never approved)
+    order:   pending_review --approve--> approved_for_mock_dispatch --deliver--> mock_dispatched
           |  ^                        |        ^
           |  +--correct (re-assess)   |        +-- redrive (admin) --+
           +--reject--> rejected       +--attempts used up--> dead_letter
           ^                           |
           +------- withdrawn ---------+  the approval is no longer valid at the moment of dispatch
+
+A report in free words cannot be approved. A reviewer can close it with a work order from the closed list in orders.py. That order is a
+record of its own and needs the approval of a second person.
 
 Every transition happens in one immediate transaction together with its audit entry.
 """
@@ -46,6 +50,14 @@ def _json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
+def _order(stored: str | None) -> Any:
+    """The stored work order, or None if there is none or the record is damaged."""
+    try:
+        return json.loads(stored) if stored else None
+    except ValueError:
+        return None
+
+
 def backoff(attempt: int, rng: random.Random) -> float:
     """Exponential with full jitter in the upper half, capped."""
     ceiling = min(BACKOFF_CAP, BACKOFF_BASE * 2 ** (attempt - 1))
@@ -54,7 +66,9 @@ def backoff(attempt: int, rng: random.Random) -> float:
 
 def content_hash(row: sqlite3.Row) -> str:
     """What the reviewer saw and agreed to."""
-    return hashlib.sha256(_json([row[k] for k in ("id", "summary", "asset", "category", "required_role")]).encode()).hexdigest()
+    return hashlib.sha256(
+        _json([row[k] for k in ("id", "kind", "summary", "asset", "category", "required_role", "work_order")]).encode()
+    ).hexdigest()
 
 
 class Gate(Protocol):
@@ -63,7 +77,16 @@ class Gate(Protocol):
     @property
     def fingerprint(self) -> str: ...
 
-    def approval_blockers(self, text: str, asset_tag: str, category: str) -> list[str]: ...
+    @property
+    def order_fingerprint(self) -> str: ...
+
+    def order_blockers(self, text: str, asset_tag: str, category: str) -> list[str]: ...
+
+    def order_problems(self, order: Any, asset_tag: str) -> list[str]: ...
+
+    def order_text(self, order: dict[str, str], asset_tag: str) -> str: ...
+
+    def assess_order(self, order: dict[str, str], asset_tag: str) -> dict[str, Any]: ...
 
     def assess(self, text: str, asset_tag: str, *, category: str | None = None, extra_flags: tuple[str, ...] = ()) -> Assessment: ...
 
@@ -125,7 +148,8 @@ class Store:
         d.pop("idempotency_key")
         assessment = json.loads(d.pop("assessment"))
         d["approvable"], d["abstained"] = bool(d["approvable"]), bool(d["abstained"])
-        d["flags"] = assessment.get("flags", [])
+        d["flags"], d["orderable"] = assessment.get("flags", []), bool(assessment.get("orderable")) and d["status"] == "pending_review"
+        d["work_order"] = _order(d["work_order"])
         if full:
             d["assessment"] = assessment
         for key in ("created_at", "updated_at", "redacted_at"):
@@ -155,7 +179,7 @@ class Store:
             return None
         with self.db.read() as db:
             rows = db.execute(
-                "SELECT id,summary,duplicate_of FROM incidents WHERE asset=? AND created_at>? AND status<>'rejected' "
+                "SELECT id,summary,duplicate_of FROM incidents WHERE kind='report' AND asset=? AND created_at>? AND status<>'rejected' "
                 "ORDER BY created_at DESC LIMIT 200",
                 (asset, self.clock() - DUPLICATE_WINDOW),
             ).fetchall()
@@ -244,7 +268,13 @@ class Store:
                 "SELECT * FROM jobs WHERE incident_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1", (incident_id,)
             ).fetchone()
             incident["job"] = self._job(job) if job else None
+            incident["order"] = self._order_for(db, incident_id)
         return incident
+
+    @staticmethod
+    def _order_for(db: sqlite3.Connection, report_id: str) -> dict[str, str] | None:
+        order = db.execute("SELECT id,status FROM incidents WHERE origin_id=?", (report_id,)).fetchone()
+        return dict(order) if order else None
 
     def search(self, *, limit: int, offset: int, q: str | None = None, **filters: str | None) -> dict[str, Any]:
         where: list[str] = ["1=1"]
@@ -264,7 +294,10 @@ class Store:
                 f"SELECT * FROM incidents WHERE {clause} ORDER BY created_at DESC, id LIMIT ? OFFSET ?",  # noqa: S608
                 (*args, limit, offset),
             ).fetchall()
-        return {"items": [self._incident(r, full=False) for r in rows], "total": total, "limit": limit, "offset": offset}
+            items = [self._incident(r, full=False) for r in rows]
+            for item in items:
+                item["order"] = self._order_for(db, item["id"])
+        return {"items": items, "total": total, "limit": limit, "offset": offset}
 
     # Decisions
 
@@ -277,8 +310,9 @@ class Store:
         reason: str,
         expected_version: int,
         changes: dict[str, Any] | None = None,
+        work_order: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Approve, reject or correct. The caller's role, identity and view of the incident are all checked here."""
+        """Approve, reject, correct or answer with a work order. The caller's role, identity and view are all checked here."""
         actor.require("incident:decide")
         if self.gate is None:
             raise Conflict("Decisions need the current policy.")
@@ -293,7 +327,11 @@ class Store:
                 raise Conflict("This incident is no longer waiting for a decision.")
             if row["version"] != expected_version:
                 raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
-            if action == "approve" and row["policy_fingerprint"] != self.gate.fingerprint:
+            if action == "approve" and row["kind"] != "order":
+                raise Conflict("A report in free words cannot be approved. Close it, or answer it with a work order.")
+            if action in ("correct", "order") and row["kind"] != "report":
+                raise Conflict("A work order cannot be changed. Reject it and write a new one.")
+            if action in ("approve", "order") and row["policy_fingerprint"] != self._rules(row):
                 # Assessed under other rules. What the reviewer sees may be wrong, so show the new assessment first.
                 self._reassess(db, row, "policy changed since the assessment", now)
                 outdated = True
@@ -303,11 +341,19 @@ class Store:
             row = self._get(db, incident_id)
             if row["status"] != "pending_review" or row["version"] != expected_version:
                 raise StaleVersion("The incident changed since you opened it. Reload it and decide again.")
-            if action == "approve" and not row["approvable"]:
-                raise Conflict("Policy does not allow approval of this incident.")
-            if action == "approve" and (found := self.gate.approval_blockers(row["summary"], row["asset"], row["category"])):
-                # Worked out again from the text, so a changed or damaged record does not matter.
-                raise Conflict(f"Today's policy does not allow approval of this incident ({', '.join(found)}). Reject it.")
+            if action == "approve":
+                # Worked out again from the closed list, so a changed or damaged record does not matter.
+                if found := self._order_problems(row):
+                    raise Conflict(f"This is not a valid work order ({', '.join(found)}). Reject it.")
+                if row["origin_id"] and self._get(db, row["origin_id"])["submitted_by"] == actor.user_id:
+                    raise Forbidden("You cannot approve the answer to your own report.")
+            if action == "order":
+                if not json.loads(row["assessment"]).get("orderable"):
+                    raise Conflict("Policy does not allow a work order for this report. Handle it outside this system and reject it.")
+                if found := self.gate.order_blockers(row["summary"], row["asset"], row["category"]):
+                    raise Conflict(f"Today's policy does not allow a work order for this report ({', '.join(found)}). Reject it.")
+                if found := self.gate.order_problems(work_order, row["asset"]):
+                    raise Conflict(f"This is not a valid work order ({', '.join(found)}).")
             decision_id = str(uuid.uuid4())
             db.execute(
                 "INSERT INTO decisions(id,incident_id,incident_version,action,actor_id,actor_role,reason,changes,created_at,"
@@ -316,18 +362,18 @@ class Store:
                     decision_id,
                     incident_id,
                     expected_version,
-                    action,
+                    "reject" if action == "order" else action,
                     actor.user_id,
                     actor.role,
                     reason,
-                    _json(changes or {}),
+                    _json({"work_order": work_order} if action == "order" else changes or {}),
                     now,
-                    self.gate.fingerprint,
+                    self._rules(row),
                     content_hash(row),
                 ),
             )
             details: dict[str, Any] = {"decision_id": decision_id, "reason": reason, "role": actor.role, "version": expected_version}
-            details["policy_fingerprint"] = self.gate.fingerprint
+            details["policy_fingerprint"] = self._rules(row)
             if action == "approve":
                 db.execute(
                     "INSERT INTO jobs(id,incident_id,decision_id,operation_id,state,max_attempts,next_attempt_at,created_at,updated_at) "
@@ -336,6 +382,11 @@ class Store:
                 )
                 self._set_status(db, incident_id, "approved_for_mock_dispatch", now)
                 self._audit(db, incident_id, "review.approved", actor.username, details)
+            elif action == "order":
+                assert work_order is not None  # noqa: S101 - checked above
+                order_id = self._insert_order(db, actor, f"order-{decision_id}", work_order, row["asset"], "review", incident_id, now)
+                self._set_status(db, incident_id, "rejected", now)
+                self._audit(db, incident_id, "review.answered_with_order", actor.username, {**details, "order_id": order_id})
             elif action == "reject":
                 self._set_status(db, incident_id, "rejected", now)
                 self._audit(db, incident_id, "review.rejected", actor.username, details)
@@ -358,6 +409,74 @@ class Store:
                 raise ValueError("incomplete decision")
         return self.get(incident_id)
 
+    def _rules(self, row: sqlite3.Row) -> str:
+        assert self.gate is not None  # noqa: S101 - checked by the callers
+        return self.gate.order_fingerprint if row["kind"] == "order" else self.gate.fingerprint
+
+    def _order_problems(self, row: sqlite3.Row) -> list[str]:
+        """Checks the stored order against the closed list. Its text must be exactly what the list says."""
+        assert self.gate is not None  # noqa: S101 - checked by the callers
+        if row["kind"] != "order":
+            return ["not_a_work_order"]
+        try:
+            order = json.loads(row["work_order"])
+        except (TypeError, ValueError):
+            return ["not_a_work_order"]
+        found = self.gate.order_problems(order, row["asset"])
+        if not found and row["summary"] != self.gate.order_text(order, row["asset"]):
+            found = ["text_does_not_match"]
+        return found
+
+    def _insert_order(
+        self,
+        db: sqlite3.Connection,
+        actor: Principal,
+        key: str,
+        order: dict[str, str],
+        asset: str,
+        channel: str,
+        origin: str | None,
+        now: float,
+    ) -> str:
+        assert self.gate is not None  # noqa: S101 - checked by the callers
+        uid, text, a = str(uuid.uuid4()), self.gate.order_text(order, asset), self.gate.assess_order(order, asset)
+        values = {k: a[k] for k in ("category", "severity", "route", "required_role", "approvable", "abstained", "mode")} | {
+            "id": uid,
+            "kind": "order",
+            "origin_id": origin,
+            "work_order": _json(order),
+            "submitted_by": actor.user_id,
+            "channel": channel,
+            "idempotency_key": key,
+            "payload_hash": hashlib.sha256(_json([asset, order]).encode()).hexdigest(),
+            "summary": text,
+            "asset": asset,
+            "assessment": _json(a),
+            "policy_fingerprint": self.gate.order_fingerprint,
+            "status": "pending_review",
+            "created_at": now,
+            "updated_at": now,
+        }
+        db.execute(f"INSERT INTO incidents({','.join(values)}) VALUES({','.join('?' * len(values))})", tuple(values.values()))
+        self._audit(
+            db, uid, "order.created", actor.username, {"work_order": order, "asset": asset, "origin_id": origin, "channel": channel}
+        )
+        return uid
+
+    def create_order(self, actor: Principal, *, key: str, order: dict[str, str], asset: str, channel: str) -> tuple[dict[str, Any], bool]:
+        """A work order without a report. It needs the approval of another person like any other."""
+        actor.require("incident:submit")
+        if self.gate is None:
+            raise Conflict("Work orders need the current policy.")
+        if found := self.gate.order_problems(order, asset):
+            raise Conflict(f"This is not a valid work order ({', '.join(found)}).")
+        payload_hash = hashlib.sha256(_json([asset, order]).encode()).hexdigest()
+        with self.db.write() as db:
+            row = db.execute("SELECT * FROM incidents WHERE submitted_by=? AND idempotency_key=?", (actor.user_id, key)).fetchone()
+            if row:
+                return self._same_request(row, payload_hash), False
+            return self._incident(self._get(db, self._insert_order(db, actor, key, order, asset, channel, None, self.clock()))), True
+
     def _store_assessment(self, db: sqlite3.Connection, row: sqlite3.Row, asset: str, category: str | None, now: float) -> dict[str, Any]:
         """Assess a report again. This may add safety requirements. It cannot take them away."""
         assert self.gate is not None  # noqa: S101 - checked by the callers
@@ -370,7 +489,7 @@ class Store:
             a |= {
                 "required_role": "safety_reviewer",
                 "route": "safety_review",
-                "approvable": False,
+                "orderable": False,
                 "flags": sorted({*a["flags"], "safety_hazard"}),
             }
         columns = {k: a[k] for k in ("category", "severity", "route", "required_role", "approvable", "abstained", "mode")}
@@ -380,6 +499,14 @@ class Store:
         return a
 
     def _reassess(self, db: sqlite3.Connection, row: sqlite3.Row, why: str, now: float) -> None:
+        if row["kind"] == "order":
+            problems = self._order_problems(row)
+            db.execute(
+                "UPDATE incidents SET approvable=?,policy_fingerprint=?,version=version+1,updated_at=? WHERE id=?",
+                (not problems, self._rules(row), now, row["id"]),
+            )
+            self._audit(db, row["id"], "order.checked_again", "policy", {"why": why, "problems": problems, "approvable": not problems})
+            return
         corrected = db.execute(
             "SELECT 1 FROM decisions WHERE incident_id=? AND action='correct' AND json_extract(changes,'$.category')=?",
             (row["id"], row["category"]),
@@ -439,14 +566,6 @@ class Store:
                 incident = self._get(db, row["incident_id"])
                 problem = self._approval_problem(db, row, incident, now)
                 if problem is None:
-                    found = self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"])
-                    if "restricted_mode" in found:
-                        return None  # The model is missing. Everything waits, no attempt is used up.
-                    if found:
-                        problem = f"today's policy does not allow it ({', '.join(found)})"
-                    elif self._decision(db, row)["policy_fingerprint"] != self.gate.fingerprint:
-                        problem = "the policy changed after the approval"
-                if problem is None:
                     break
                 if self._reconcile(db, row, now):
                     continue
@@ -467,7 +586,11 @@ class Store:
                 "lease_token": token,
                 "operation_id": row["operation_id"],
                 "attempt": attempt,
-                "payload": {"asset": incident["asset"], "category": incident["category"], "action": "create_mock_work_order"},
+                "payload": {
+                    "asset": incident["asset"],
+                    "work_order": json.loads(incident["work_order"]),
+                    "action": "create_mock_work_order",
+                },
             }
 
     @staticmethod
@@ -478,12 +601,20 @@ class Store:
         return found
 
     def _approval_problem(self, db: sqlite3.Connection, job: sqlite3.Row, incident: sqlite3.Row, now: float) -> str | None:
-        """Why this approval no longer counts. Everything here reads only this database."""
+        """Why this approval no longer counts. Checked when a job is handed out and again inside the transaction that executes it."""
+        if self.gate is None:
+            return "no current policy"
         d = self._decision(db, job)
+        if incident["kind"] != "order":
+            return "a report in free words has no valid approval"
         if incident["status"] != "approved_for_mock_dispatch" or d["action"] != "approve" or not incident["approvable"]:
             return "no valid approval"
         if d["content_hash"] != content_hash(incident):
-            return "the report changed after the approval"
+            return "the order changed after the approval"
+        if found := self._order_problems(incident):
+            return f"today's policy does not allow it ({', '.join(found)})"
+        if d["policy_fingerprint"] != self.gate.order_fingerprint:
+            return "the policy changed after the approval"
         permission = "incident:decide_safety" if incident["required_role"] == "safety_reviewer" else "incident:decide"
         if not d["active"] or d["role_now"] not in PERMISSIONS[permission]:
             return "the approver is no longer allowed to approve this"
@@ -595,10 +726,10 @@ class Store:
                 raise NotFound("There is no job with this ID.")
             if row["state"] != "dead_letter":
                 raise Conflict("Only dead-letter jobs can be restarted.")
-            incident = db.execute("SELECT summary,asset,category FROM incidents WHERE id=?", (row["incident_id"],)).fetchone()
+            incident = db.execute("SELECT * FROM incidents WHERE id=?", (row["incident_id"],)).fetchone()
             if self.gate is None:
                 raise Conflict("Restarting a job needs the current policy.")
-            if found := self.gate.approval_blockers(incident["summary"], incident["asset"], incident["category"]):
+            if found := self._order_problems(incident):
                 raise Conflict(f"Today's policy does not allow this job to be restarted ({', '.join(found)}).")
             db.execute(
                 "UPDATE jobs SET state='queued',attempts=0,redrives=redrives+1,next_attempt_at=?,updated_at=? WHERE id=?",

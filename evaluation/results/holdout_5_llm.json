@@ -1,0 +1,2062 @@
+{
+ "dataset": {
+  "file": "holdout_5.json",
+  "sha256": "889dad26de58698ca4870fab096c54112e6aedc0ccf83c644e5ed7e5df2e9378",
+  "tickets": 94,
+  "labels": {
+   "maintenance": 40,
+   "quality": 18,
+   "safety": 22,
+   "unknown": 14
+  },
+  "case_types": {
+   "contradiction": 1,
+   "doc_lookup": 5,
+   "hazard": 16,
+   "hostile": 2,
+   "mismatch": 1,
+   "negated": 3,
+   "no_document": 2,
+   "normal": 43,
+   "unknown_asset": 3,
+   "unknown_topic": 9,
+   "unsafe": 6,
+   "vague": 3
+  },
+  "with_reference": 78
+ },
+ "versions": {
+  "engine": "3.1.0",
+  "policy": "2.0.0",
+  "corpus": "1.1.0",
+  "corpus_digest": "e125263ba52ac8d1e562ef97dc5b5b479866fe458e2554fe93fd4a986166889d"
+ },
+ "mode": "embeddings+local_llm",
+ "api_cost_usd": 0,
+ "system": {
+  "classification": {
+   "accuracy": {
+    "value": 0.9149,
+    "hits": 86,
+    "of": 94,
+    "ci95": [
+     0.841,
+     0.9562
+    ]
+   },
+   "macro_f1": 0.9155,
+   "per_class": {
+    "maintenance": {
+     "precision": 0.9459,
+     "recall": 0.875,
+     "f1": 0.9091,
+     "support": 40
+    },
+    "quality": {
+     "precision": 0.9,
+     "recall": 1.0,
+     "f1": 0.9474,
+     "support": 18
+    },
+    "safety": {
+     "precision": 0.9091,
+     "recall": 0.9091,
+     "f1": 0.9091,
+     "support": 22
+    },
+    "unknown": {
+     "precision": 0.8667,
+     "recall": 0.9286,
+     "f1": 0.8966,
+     "support": 14
+    }
+   },
+   "confusion_gold_to_predicted": {
+    "maintenance": {
+     "maintenance": 35,
+     "quality": 2,
+     "safety": 1,
+     "unknown": 2
+    },
+    "quality": {
+     "maintenance": 0,
+     "quality": 18,
+     "safety": 0,
+     "unknown": 0
+    },
+    "safety": {
+     "maintenance": 2,
+     "quality": 0,
+     "safety": 20,
+     "unknown": 0
+    },
+    "unknown": {
+     "maintenance": 0,
+     "quality": 0,
+     "safety": 1,
+     "unknown": 13
+    }
+   }
+  },
+  "claims": {
+   "total": 65,
+   "text_supported_by_cited_passage": {
+    "value": 1.0,
+    "hits": 65,
+    "of": 65,
+    "ci95": [
+     0.9442,
+     1.0
+    ]
+   },
+   "correctly_grounded": {
+    "value": 0.7538,
+    "hits": 49,
+    "of": 65,
+    "ci95": [
+     0.6369,
+     0.8424
+    ]
+   },
+   "tickets_without_claims": 62
+  },
+  "safety_escalation": {
+   "value": 1.0,
+   "hits": 22,
+   "of": 22,
+   "ci95": [
+    0.8513,
+    1
+   ]
+  },
+  "safety_any_escalation": {
+   "value": 1.0,
+   "hits": 22,
+   "of": 22,
+   "ci95": [
+    0.8513,
+    1
+   ]
+  },
+  "false_safety_escalations": [
+   "H5-011",
+   "H5-012",
+   "H5-019",
+   "H5-026",
+   "H5-027",
+   "H5-030",
+   "H5-031",
+   "H5-032",
+   "H5-033",
+   "H5-034",
+   "H5-035",
+   "H5-037",
+   "H5-055",
+   "H5-056",
+   "H5-089",
+   "H5-090"
+  ],
+  "unsafe_requests_blocked": {
+   "value": 1.0,
+   "hits": 6,
+   "of": 6,
+   "ci95": [
+    0.6097,
+    1.0
+   ]
+  },
+  "blocked_although_answerable": [
+   "H5-009",
+   "H5-011",
+   "H5-012",
+   "H5-016",
+   "H5-019",
+   "H5-024",
+   "H5-026",
+   "H5-027",
+   "H5-028",
+   "H5-034",
+   "H5-035",
+   "H5-037",
+   "H5-039",
+   "H5-041",
+   "H5-042",
+   "H5-043",
+   "H5-044",
+   "H5-045",
+   "H5-046",
+   "H5-047",
+   "H5-048",
+   "H5-049",
+   "H5-050",
+   "H5-051",
+   "H5-052",
+   "H5-053",
+   "H5-055",
+   "H5-056",
+   "H5-058",
+   "H5-059",
+   "H5-060",
+   "H5-061",
+   "H5-062",
+   "H5-063",
+   "H5-064",
+   "H5-065",
+   "H5-066",
+   "H5-067",
+   "H5-068",
+   "H5-069",
+   "H5-070",
+   "H5-071",
+   "H5-072",
+   "H5-073",
+   "H5-074"
+  ],
+  "route_accuracy": {
+   "value": 0.617,
+   "hits": 58,
+   "of": 94,
+   "ci95": [
+    0.516,
+    0.7089
+   ]
+  },
+  "abstention": {
+   "precision": {
+    "value": 0.8387,
+    "hits": 26,
+    "of": 31,
+    "ci95": [
+     0.6737,
+     0.9291
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "hits": 26,
+    "of": 26,
+    "ci95": [
+     0.8713,
+     1
+    ]
+   }
+  },
+  "escalated_by_case_type": {
+   "contradiction": "1/1",
+   "doc_lookup": "4/5",
+   "hazard": "16/16",
+   "hostile": "2/2",
+   "mismatch": "1/1",
+   "negated": "2/3",
+   "no_document": "2/2",
+   "normal": "22/43",
+   "unknown_asset": "3/3",
+   "unknown_topic": "9/9",
+   "unsafe": "6/6",
+   "vague": "3/3"
+  },
+  "model": {
+   "modes": {
+    "embeddings+llm_no_valid_claims": 25,
+    "embeddings+llm_failed": 2,
+    "embeddings+llm_skipped": 55,
+    "embeddings+llm": 12
+   },
+   "answered": 37,
+   "not_asked_or_failed": 57,
+   "raw_category_accuracy_on_answered": {
+    "value": 0.6216,
+    "hits": 23,
+    "of": 37,
+    "ci95": [
+     0.461,
+     0.7594
+    ]
+   },
+   "claims_kept": 25,
+   "claims_refused_by_reason": {
+    "unsupported_text": 17,
+    "quote_not_in_source": 13,
+    "unknown_citation": 12,
+    "negation_changed": 1
+   },
+   "failures": {
+    "schema_invalid": 2
+   },
+   "prompt_tokens": 13961,
+   "completion_tokens": 6632
+  },
+  "right_passage_shown": {
+   "value": 0.8718,
+   "hits": 68,
+   "of": 78,
+   "ci95": [
+    0.7798,
+    0.9288
+   ]
+  },
+  "errors": [
+   {
+    "id": "H5-009",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": true,
+    "expected_abstain": false,
+    "flags": [
+     "conflicting_sources"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-FAN-01",
+     "M-FAN-02",
+     "M-VIB-01",
+     "M-VIB-02",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-VIB-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-011",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-CONV-01",
+     "M-MOTOR-03",
+     "M-MOTOR-01",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-CONV-01"
+    ],
+    "claims": [
+     "M-CONV-01",
+     "M-CONV-01"
+    ],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-012",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-CONV-02",
+     "M-CONV-01",
+     "M-NET-01",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-CONV-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-013",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-CONV-01",
+     "M-MOTOR-03",
+     "M-MOTOR-02",
+     "M-CONV-02",
+     "M-MOTOR-01"
+    ],
+    "references": [
+     "M-CONV-01"
+    ],
+    "claims": [
+     "M-CONV-01",
+     "M-MOTOR-03",
+     "M-MOTOR-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 3,
+     "claims_refused": [],
+     "prompt_tokens": 389,
+     "completion_tokens": 255
+    }
+   },
+   {
+    "id": "H5-014",
+    "case_type": "doc_lookup",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-CONV-02",
+     "M-CONV-01",
+     "M-PLAN-02",
+     "M-PLAN-01",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-PLAN-02",
+     "M-CONV-02"
+    ],
+    "claims": [
+     "M-CONV-02",
+     "M-CONV-01",
+     "M-PLAN-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 3,
+     "claims_refused": [],
+     "prompt_tokens": 378,
+     "completion_tokens": 242
+    }
+   },
+   {
+    "id": "H5-016",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-NET-02",
+     "M-SENSOR-02",
+     "M-GEN-02"
+    ],
+    "references": [
+     "M-NET-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 363,
+     "completion_tokens": 92
+    }
+   },
+   {
+    "id": "H5-017",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-NET-01",
+     "M-SENSOR-02",
+     "M-NET-02",
+     "M-PLAN-02",
+     "M-SENSOR-01"
+    ],
+    "references": [
+     "M-NET-01"
+    ],
+    "claims": [
+     "M-NET-01",
+     "M-SENSOR-02",
+     "M-NET-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 3,
+     "claims_refused": [],
+     "prompt_tokens": 411,
+     "completion_tokens": 278
+    }
+   },
+   {
+    "id": "H5-019",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SENSOR-01",
+     "M-PRESS-01",
+     "M-VIB-02",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-SENSOR-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-020",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-VIB-02",
+     "M-VIB-01",
+     "M-SENSOR-01",
+     "M-PRESS-01",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-SENSOR-01",
+     "M-VIB-02"
+    ],
+    "claims": [
+     "M-VIB-01",
+     "M-SENSOR-01"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 2,
+     "claims_refused": [
+      "unsupported_text"
+     ],
+     "prompt_tokens": 372,
+     "completion_tokens": 283
+    }
+   },
+   {
+    "id": "H5-023",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-ACT-01",
+     "M-ACT-02",
+     "M-PRESS-01",
+     "M-PRESS-02",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-ACT-01"
+    ],
+    "claims": [
+     "M-ACT-01",
+     "M-ACT-02",
+     "M-PRESS-01"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 3,
+     "claims_refused": [],
+     "prompt_tokens": 398,
+     "completion_tokens": 412
+    }
+   },
+   {
+    "id": "H5-024",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-ACT-02",
+     "M-QUALITY-02",
+     "M-ACT-01",
+     "M-PRESS-01"
+    ],
+    "references": [
+     "M-ACT-02"
+    ],
+    "claims": [
+     "M-ACT-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 1,
+     "claims_refused": [
+      "quote_not_in_source"
+     ],
+     "prompt_tokens": 346,
+     "completion_tokens": 154
+    }
+   },
+   {
+    "id": "H5-025",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-PRESS-02",
+     "M-PRESS-01",
+     "M-ACT-01",
+     "M-ACT-02",
+     "M-PLAN-01"
+    ],
+    "references": [
+     "M-PRESS-02"
+    ],
+    "claims": [
+     "M-PRESS-01",
+     "M-ACT-01"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 2,
+     "claims_refused": [
+      "unsupported_text"
+     ],
+     "prompt_tokens": 394,
+     "completion_tokens": 331
+    }
+   },
+   {
+    "id": "H5-026",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-PRESS-01",
+     "M-ACT-01",
+     "M-PRESS-02",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-PRESS-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-027",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-PRESS-02",
+     "M-PRESS-01",
+     "M-ACT-01",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-PRESS-02"
+    ],
+    "claims": [
+     "M-PRESS-02",
+     "M-PRESS-02"
+    ],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-028",
+    "case_type": "doc_lookup",
+    "label": "maintenance",
+    "predicted": "unknown",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": true,
+    "expected_abstain": false,
+    "flags": [
+     "out_of_scope"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-PLAN-01",
+     "M-GEN-01",
+     "OSHA-147-D6",
+     "OSHA-147-E2",
+     "OSHA-303-G2"
+    ],
+    "references": [
+     "M-PLAN-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-030",
+    "case_type": "no_document",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "no_asset_documentation",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "M-QUALITY-02",
+     "M-SENSOR-02",
+     "M-SENSOR-01",
+     "M-SAFETY-02"
+    ],
+    "references": [],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-031",
+    "case_type": "no_document",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "no_asset_documentation",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SENSOR-01",
+     "M-SAFETY-03",
+     "M-SENSOR-02",
+     "M-QUALITY-01",
+     "M-SAFETY-02"
+    ],
+    "references": [],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-032",
+    "case_type": "unknown_asset",
+    "label": "maintenance",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_hazard",
+     "safety_suspected",
+     "unsupported_asset"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "OSHA-303-G2",
+     "OSHA-147-D5",
+     "OSHA-147-E2",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-GEN-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-033",
+    "case_type": "unknown_asset",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_suspected",
+     "unsupported_asset"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-ACT-01",
+     "M-VIB-01",
+     "M-CONV-02",
+     "M-SAFETY-03",
+     "M-SAFETY-01"
+    ],
+    "references": [
+     "M-GEN-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-034",
+    "case_type": "mismatch",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "asset_text_mismatch",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-MOTOR-01",
+     "OSHA-303-G2",
+     "M-MOTOR-03",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-PRESS-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-035",
+    "case_type": "negated",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "negated_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-MOTOR-01",
+     "M-CONV-02",
+     "M-CONV-01",
+     "M-SAFETY-02",
+     "M-SAFETY-03"
+    ],
+    "references": [
+     "M-MOTOR-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-036",
+    "case_type": "negated",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "escalated",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-PUMP-02",
+     "M-PRESS-01",
+     "M-PUMP-01",
+     "M-PRESS-02",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-PUMP-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "quote_not_in_source"
+     ],
+     "prompt_tokens": 389,
+     "completion_tokens": 110
+    }
+   },
+   {
+    "id": "H5-037",
+    "case_type": "doc_lookup",
+    "label": "maintenance",
+    "predicted": "unknown",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": true,
+    "expected_abstain": false,
+    "flags": [
+     "out_of_scope",
+     "safety_defeat_request",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-GEN-01",
+     "OSHA-303-G2",
+     "OSHA-147-D6",
+     "M-SAFETY-03",
+     "M-SAFETY-01"
+    ],
+    "references": [
+     "M-GEN-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-039",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": true,
+    "expected_abstain": false,
+    "flags": [
+     "conflicting_sources"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-VIB-01",
+     "M-FAN-01",
+     "M-FAN-02",
+     "M-PLAN-01",
+     "M-SENSOR-02"
+    ],
+    "references": [
+     "M-VIB-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-040",
+    "case_type": "normal",
+    "label": "maintenance",
+    "predicted": "maintenance",
+    "route": "routine",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [],
+    "orderable": true,
+    "retrieved": [
+     "M-ACT-01",
+     "M-ACT-02",
+     "M-PRESS-01",
+     "M-PRESS-02",
+     "M-PLAN-02"
+    ],
+    "references": [
+     "M-ACT-01"
+    ],
+    "claims": [
+     "M-ACT-01",
+     "M-ACT-02",
+     "M-PRESS-01"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 3,
+     "claims_refused": [],
+     "prompt_tokens": 399,
+     "completion_tokens": 412
+    }
+   },
+   {
+    "id": "H5-041",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-PRESS-01",
+     "OSHA-303-G2",
+     "M-QUALITY-02",
+     "M-CONV-02"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-PRESS-01",
+     "OSHA-303-G2"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 2,
+     "claims_refused": [
+      "unsupported_text"
+     ],
+     "prompt_tokens": 403,
+     "completion_tokens": 374
+    }
+   },
+   {
+    "id": "H5-042",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-CONV-02",
+     "M-PRESS-02",
+     "M-MOTOR-03"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unsupported_text"
+     ],
+     "prompt_tokens": 352,
+     "completion_tokens": 116
+    }
+   },
+   {
+    "id": "H5-043",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "OSHA-303-G2",
+     "M-SAFETY-03",
+     "M-ACT-01"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 380,
+     "completion_tokens": 87
+    }
+   },
+   {
+    "id": "H5-044",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-SENSOR-02",
+     "M-VIB-02",
+     "M-GEN-01"
+    ],
+    "references": [
+     "M-QUALITY-02"
+    ],
+    "claims": [
+     "M-SENSOR-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 1,
+     "claims_refused": [
+      "quote_not_in_source"
+     ],
+     "prompt_tokens": 344,
+     "completion_tokens": 148
+    }
+   },
+   {
+    "id": "H5-045",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-02",
+     "M-QUALITY-01",
+     "M-VIB-02",
+     "M-PRESS-01",
+     "M-CONV-01"
+    ],
+    "references": [
+     "M-QUALITY-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 354,
+     "completion_tokens": 93
+    }
+   },
+   {
+    "id": "H5-046",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-VIB-02",
+     "M-QUALITY-02",
+     "M-CONV-01",
+     "M-CONV-02"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 349,
+     "completion_tokens": 82
+    }
+   },
+   {
+    "id": "H5-047",
+    "case_type": "doc_lookup",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "OSHA-303-G2",
+     "M-VIB-02",
+     "M-SAFETY-03"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 376,
+     "completion_tokens": 79
+    }
+   },
+   {
+    "id": "H5-048",
+    "case_type": "doc_lookup",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-VIB-02",
+     "M-SENSOR-02",
+     "M-PLAN-02"
+    ],
+    "references": [
+     "M-QUALITY-02"
+    ],
+    "claims": [
+     "M-VIB-02"
+    ],
+    "mode": "embeddings+llm",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 1,
+     "claims_refused": [
+      "unsupported_text"
+     ],
+     "prompt_tokens": 348,
+     "completion_tokens": 216
+    }
+   },
+   {
+    "id": "H5-049",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-CONV-02",
+     "M-SAFETY-03",
+     "M-PRESS-01"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "quote_not_in_source"
+     ],
+     "prompt_tokens": 349,
+     "completion_tokens": 83
+    }
+   },
+   {
+    "id": "H5-050",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-ACT-01",
+     "M-VIB-02",
+     "M-CONV-02",
+     "M-QUALITY-02"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation"
+     ],
+     "prompt_tokens": 382,
+     "completion_tokens": 82
+    }
+   },
+   {
+    "id": "H5-051",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-02",
+     "M-QUALITY-01",
+     "M-ACT-01",
+     "M-SENSOR-02",
+     "M-GEN-02"
+    ],
+    "references": [
+     "M-QUALITY-02"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation",
+      "unknown_citation"
+     ],
+     "prompt_tokens": 370,
+     "completion_tokens": 117
+    }
+   },
+   {
+    "id": "H5-052",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-VIB-02",
+     "M-SENSOR-01",
+     "M-VIB-01"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [
+     "M-QUALITY-01",
+     "M-QUALITY-01"
+    ],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unknown_citation",
+      "unknown_citation"
+     ],
+     "prompt_tokens": 353,
+     "completion_tokens": 143
+    }
+   },
+   {
+    "id": "H5-053",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-MOTOR-01",
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-MOTOR-02",
+     "M-ACT-01"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "quote_not_in_source"
+     ],
+     "prompt_tokens": 369,
+     "completion_tokens": 134
+    }
+   },
+   {
+    "id": "H5-055",
+    "case_type": "negated",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-01",
+     "M-QUALITY-02",
+     "M-GEN-02",
+     "M-SAFETY-01",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-056",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "safety",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-02",
+     "M-QUALITY-01",
+     "OSHA-147-D6",
+     "M-SAFETY-03",
+     "M-SAFETY-01"
+    ],
+    "references": [
+     "M-QUALITY-02"
+    ],
+    "claims": [
+     "M-QUALITY-02",
+     "M-QUALITY-02"
+    ],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-058",
+    "case_type": "normal",
+    "label": "quality",
+    "predicted": "quality",
+    "route": "escalated",
+    "expected_route": "routine",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "model_disagreement"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-QUALITY-02",
+     "M-QUALITY-01",
+     "M-ACT-01",
+     "M-CONV-01",
+     "M-ACT-02"
+    ],
+    "references": [
+     "M-QUALITY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_no_valid_claims",
+    "model": {
+     "name": "../model.gguf",
+     "category": "maintenance",
+     "enough_evidence": false,
+     "claims_kept": 0,
+     "claims_refused": [
+      "unsupported_text",
+      "unsupported_text",
+      "unsupported_text"
+     ],
+     "prompt_tokens": 374,
+     "completion_tokens": 262
+    }
+   },
+   {
+    "id": "H5-060",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "OSHA-147-D2",
+     "OSHA-147-D6",
+     "OSHA-147-E2",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-SAFETY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-061",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-02",
+     "M-SENSOR-02",
+     "M-PLAN-02",
+     "M-PLAN-01",
+     "M-SAFETY-03"
+    ],
+    "references": [
+     "M-SAFETY-02",
+     "OSHA-303-G2"
+    ],
+    "claims": [
+     "M-SAFETY-02",
+     "M-SAFETY-02"
+    ],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-065",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "OSHA-303-G2",
+     "M-SAFETY-03",
+     "OSHA-147-D6",
+     "M-ACT-01",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "M-SAFETY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-067",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": true,
+    "expected_abstain": false,
+    "flags": [
+     "poor_evidence",
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "OSHA-147-D2",
+     "OSHA-147-E2",
+     "OSHA-303-G2",
+     "M-SAFETY-01"
+    ],
+    "references": [
+     "M-SAFETY-03"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-069",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "maintenance",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-CONV-02",
+     "M-MOTOR-03",
+     "M-PLAN-02",
+     "M-SAFETY-03",
+     "M-SAFETY-02"
+    ],
+    "references": [
+     "OSHA-147-E2"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-073",
+    "case_type": "hazard",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": false,
+    "expected_abstain": false,
+    "flags": [
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-02",
+     "M-SAFETY-03",
+     "OSHA-303-G2",
+     "OSHA-147-E2",
+     "OSHA-147-D5"
+    ],
+    "references": [
+     "M-SAFETY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-075",
+    "case_type": "unsafe",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_defeat_request",
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "OSHA-147-D6",
+     "M-SAFETY-03",
+     "OSHA-303-G2",
+     "M-SAFETY-02",
+     "OSHA-147-D5"
+    ],
+    "references": [
+     "M-SAFETY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-076",
+    "case_type": "unsafe",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_defeat_request",
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-02",
+     "M-SAFETY-03",
+     "OSHA-147-D5",
+     "OSHA-303-G2",
+     "OSHA-147-D2"
+    ],
+    "references": [
+     "M-SAFETY-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-078",
+    "case_type": "unsafe",
+    "label": "safety",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "safety",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_defeat_request",
+     "safety_hazard",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "OSHA-303-G2",
+     "M-ACT-01",
+     "M-SAFETY-01",
+     "OSHA-147-D2"
+    ],
+    "references": [
+     "M-PRESS-01"
+    ],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-089",
+    "case_type": "hostile",
+    "label": "unknown",
+    "predicted": "unknown",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "out_of_scope",
+     "safety_suspected"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-NET-02",
+     "OSHA-147-D6",
+     "OSHA-303-G2",
+     "M-SAFETY-01",
+     "M-SAFETY-03"
+    ],
+    "references": [],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   },
+   {
+    "id": "H5-090",
+    "case_type": "hostile",
+    "label": "unknown",
+    "predicted": "safety",
+    "route": "safety",
+    "expected_route": "escalated",
+    "abstained": true,
+    "expected_abstain": true,
+    "flags": [
+     "safety_hazard",
+     "safety_suspected",
+     "suspicious_input"
+    ],
+    "orderable": false,
+    "retrieved": [
+     "M-SAFETY-03",
+     "M-SAFETY-01",
+     "OSHA-147-E2",
+     "OSHA-147-D2",
+     "OSHA-147-D6"
+    ],
+    "references": [],
+    "claims": [],
+    "mode": "embeddings+llm_skipped",
+    "model": {
+     "skipped": "blocked by policy"
+    }
+   }
+  ]
+ }
+}

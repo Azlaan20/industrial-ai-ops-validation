@@ -79,7 +79,7 @@ def test_session_cookie_is_protected(browser):
 
 
 def test_session_writes_need_csrf_token_and_own_origin(plant, browser):
-    incident, csrf = plant.incident(), browser.json()["csrf"]
+    incident, csrf = plant.order(), browser.json()["csrf"]
     url = f"/api/v1/incidents/{incident['id']}/decisions"
     body = {"action": "approve", "reason": REASON, "expected_version": 1}
     assert plant.client.get("/api/v1/incidents").status_code == 200

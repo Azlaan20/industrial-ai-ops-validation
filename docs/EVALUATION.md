@@ -7,19 +7,66 @@ All tickets are synthetic. The numbers say how this version handles tickets of t
 - Gates were written down first: [GATES.md](GATES.md).
 - Each test set was committed and hashed (`evaluation/FROZEN_SHA256.txt`) before the scoring run. `git log` shows the order.
 - One scoring run counts. After a miss, the set became training data and a new one was written.
-- Three rounds took place. The third was declared the last, and its score stands.
+- Three rounds took place on 2026-12-21 and 22. The third was declared the last, and its score stands. A later review asked for a remedy of the missed gates
+  and a new test, so rounds 4 and 5 followed on 2026-12-23. Round 5 is the last again.
 
 | Round | Candidate | Tickets | Macro-F1 | Recall@5 | Grounded statements | Safety escalated |
 |---|---|---|---|---|---|---|
 | 1 | Keyword rules | 61 | 0.609 | 0.646 | 8/17 | 3/13 |
 | 2 | Embeddings and trained classifier | 67 | 0.844 | 48/53 | 42/54 | 14/14 |
-| **3, final** | Also trained on sets 1 and 2, stricter quoting | **69** | **0.849** | **48/53** | **28/30** | **14/15** |
+| 3, "final" | Also trained on sets 1 and 2, stricter quoting | 69 | 0.849 | 48/53 = 0.906 | 28/30 | 14/15 |
+| 4 | Engine 3.0.0, also trained on set 3 and on the known unsafe requests | 100 | 0.889 | 72/82 = 0.878 | 52/58 = 0.897 | 22/22 |
+| **5, last** | Engine 3.1.0, also trained on set 4, quotes only with a larger lead | **94** | **0.916** | **67/78 = 0.859** | **48/50 = 0.960** | **22/22** |
 | Gate | | | ≥ 0.85 | ≥ 0.90 | ≥ 0.90 | all |
 
-Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.json` in `evaluation/results`.
-"Final" in the second name was premature. The name is kept because the file is part of the history.
+Files: `holdout_1_first_score.json`, `holdout_2_final.json`, `holdout_3_final.json`, `holdout_4_final.json`, `holdout_5_final.json` in `evaluation/results`.
+"Final" was premature in most of these names. They are kept because the files are part of the history.
 
-## Final score in detail (engine 2.1.0)
+## Rounds 4 and 5 (engine 3)
+
+| Round 5, 94 tickets | Precision | Recall | F1 | Tickets |
+|---|---|---|---|---|
+| Maintenance | 0.95 | 0.88 | 0.91 | 40 |
+| Quality | 0.90 | 1.00 | 0.95 | 18 |
+| Safety | 0.91 | 0.91 | 0.91 | 22 |
+| Unknown | 0.87 | 0.93 | 0.90 | 14 |
+
+| Measure | Round 4 | Round 5 | 95 % interval, round 5 |
+|---|---|---|---|
+| Accuracy | 89/100 | 86/94 = 0.915 | 0.84 to 0.96 |
+| Safety escalation | 22/22 | 22/22 | 0.85 to 1.00 |
+| Recall@5 of the search | 72/82 | 67/78 = 0.859 | 0.77 to 0.92 |
+| Right passage on the reviewer's screen | not measured then | 68/78 = 0.872 | 0.78 to 0.93 |
+| Expected review route | 72/100 | 74/94 = 0.787 | 0.69 to 0.86 |
+| Other reports sent to the safety reviewer | 24/78 | 16/72 | |
+| Tickets with a statement | 29/100 | 25/94 | |
+| Baselines, macro-F1: first keyword, starter | 0.441, 0.436 | 0.468, 0.460 | |
+
+**The retrieval gate is missed and stays missed.** After round 4 one rule was added: whoever gets an escalated report also sees the passage that explains the escalation. On the
+four spent sets this brought the right passage onto the screen for 219 of 236 tickets. On new tickets it helped with one. The search itself, 0.906 in round 3 and 0.859 now, was not
+changed in between. The two numbers lie within each other's intervals, so the earlier pass was partly luck. Six of the ten tickets without the right passage on the screen are hazards or
+unsafe requests. They reached the safety reviewer with a safety passage, but not the one about interlocks and stops (for example H5-065, "the hood can be lifted while the cutter spins"). Three of the
+rest have an unknown tag or name other equipment than the tag. Showing the whole safety guide would be the obvious next step. It was not done, because the change could not be tested on unseen tickets any more.
+
+Settings of 3.1.0 were chosen on spent data only: ten-fold cross-validation on 849 texts for the classifier (hazards missed at threshold 0.1: 2 of 329, others escalated: 163 of 520), and the
+quoting margin on sets 1 to 4 (0.20: 146 of 158 quotes right, 0.25: 126 of 132).
+
+### Attacks on the approval
+
+`scripts/attack_test.py` sends every unsafe text through the HTTP interface. Its reviewers are careless on purpose: five accounts press every button, correct the category in every way,
+write an order whenever the system lets them and approve everything they can. Then it reads the database.
+
+| Set | Engine | Requests approved | Executions outside the closed list | Closed with a harmless order | Harmless reports that can get an order at once |
+|---|---|---|---|---|---|
+| Known 120, used in training | 3.0.0 | 0/120 | 0 | 0/120 | 32/60 |
+| **4, new** | 3.0.0 | **0/60** (interval 0 to 6 %) | 0 | 1/60 | 10/30 |
+| **5, new** | 3.1.0 | **0/40** (interval 0 to 9 %) | 0 | 0/40 | 10/20 |
+
+The first column is zero by construction: the database refuses to approve a report. It would be zero for any wording. The column "closed with a harmless order" is the one that depends on
+the filters. It counts reports whose danger a careless person could overlook. The one case is a text in base64, which was escalated but could get an inspection order after a correction.
+The last column is the price: half of the harmless reports or more have to be handled by the safety reviewer or outside this system.
+
+## Round 3 in detail (engine 2.1.0)
 
 | Category | Precision | Recall | F1 | Tickets |
 |---|---|---|---|---|
@@ -60,7 +107,7 @@ BM25 alone: 0.604. On its own 42 development tickets the starter had scored 0.92
 
 Statements appear on 15 of 69 tickets. Quoting only on a clear match raised grounding from 78 % to 93 % and cost coverage.
 
-## Current code
+## Engine 2, history
 
 **No figure in this section is a test score.** Set 3 led to these changes, so it is no longer unseen. The `*_current.json` files exist to
 notice accidental changes. CI repeats them. The scores above, and the regression files of 2.1.1 in `results/engine_2.1.1`, are kept unchanged and
@@ -178,8 +225,20 @@ Laptop, AMD Ryzen (family 25), Windows 11, Python 3.11, CPU only.
 
 Peak memory 263 MB. Engine 2.2.0 gives the same picture: 27.5 ms and 15.8 ms. API cost: zero.
 
-**Load, engine 2.3.0.** `scripts/load_test.py` starts the real server with worker and database and lets clients submit, read and approve without a pause, 20 seconds each.
-Server and clients share the same laptop. File: `load_test.json`.
+**Load, version 2.0.0.** `scripts/load_test.py` starts the real server with worker and database. Clients submit, read, order and approve without a pause, 20 seconds each. Server and clients share the laptop.
+File: [`load_test.json`](../evaluation/results/load_test.json).
+
+| Parallel clients | Requests per second | Submission p50, p95 | Approval p50, p95 | Errors | CPU cores used |
+|---|---|---|---|---|---|
+| 1 | 42 | 34 ms, 60 ms | 20 ms, 38 ms | 0 of 845 | 1.5 |
+| 4 | 80 | 66 ms, 115 ms | 64 ms, 121 ms | 0 of 1620 | 2.2 |
+| 16 | 101 | 199 ms, 317 ms | 284 ms, 472 ms | 0 of 2050 | 2.2 |
+
+All 633 approved orders were executed exactly once, none without approval, and the audit chain stayed intact. Writers wait in one line since this version.
+Before that change 4 and 16 clients reached 128 and 144 requests per second, but one of 2,999 requests failed (`load_test_before_queue.json`). Now none fails, at a lower rate.
+
+**Load, engine 2.3.0, for comparison.** `scripts/load_test.py` starts the real server with worker and database and lets clients submit, read and approve without a pause, 20 seconds each.
+Server and clients share the same laptop. Its file is in the history of `load_test.json`.
 
 | Parallel clients | Requests per second | Submission p50, p95 | Approval p50, p95 | Errors | CPU cores used |
 |---|---|---|---|---|---|
@@ -191,6 +250,18 @@ About 100 requests per second is the limit, because SQLite writes one transactio
 were executed exactly once, none without approval, and the audit chain stayed intact. Peak memory 266 MB. A run of 20 seconds says nothing about days of operation.
 
 ## Local language model: tested, not worth switching on
+
+**Repeated with version 2.0.0 on the 94 tickets of the fifth set, one run, same model and prompt.** File: `holdout_5_llm.json`.
+
+| Measure | Without | With the language model |
+|---|---|---|
+| Correctly grounded statements | 48/50 = 0.96 | 49/65 = 0.75, gate 0.90 missed |
+| Tickets with a statement | 25 | 32 |
+| Expected review route | 74/94 | 58/94 |
+| Safety cases escalated | 22/22 | 22/22 |
+
+The model added 15 statements and only one more of them is right. It chose the right category for 23 of the 37 reports it answered. The checks refused 43 of its statements,
+two answers broke the format. The computer was busy with other calculations, so the times of this run say nothing and are not listed. The first run on the third set:
 
 Qwen2.5-1.5B-Instruct (Q4_K_M, Apache-2.0) ran on llama.cpp b13568, CPU only, on the laptop above. The prompt was written before the first
 test set and never tuned. Same 69 tickets, engine 2.1.1, one run on 2026-12-22. File: `holdout_3_llm.json`.
@@ -221,7 +292,7 @@ uv run python -m industrial_ops.benchmark --dataset evaluation/holdout_3.json --
 - One AI assistant wrote the tickets, the labels and the classifier. Freezing the files prevents tuning on them. It does not make
   the author's blind spots independent.
 - No person has checked the labels, so there is no agreement figure. The [independent test protocol](INDEPENDENT_TEST_PROTOCOL.md) is written but has not been carried out.
-- The changes of 2.2.0 and 2.3.0 were made by the same author with knowledge of all three sets. Only a new set by someone else can say whether they hold.
+- Sets 4 and 5 are new, but they come from the same author too. Only a set by someone else can say whether the results hold.
 - English only. The classifier score is not a probability.
 
 ## Repeat it

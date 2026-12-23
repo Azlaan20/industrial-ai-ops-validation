@@ -94,8 +94,7 @@ def test_crash_on_the_last_attempt_is_not_stuck(plant):
 
 
 def test_many_workers_deliver_each_job_once(plant):
-    reports = [(f"Pump bearing vibration at measuring point {n}{n}{n} is rising", "PUMP-101") for n in range(1, 9)]
-    incidents = [plant.approved(*r) for r in reports]
+    incidents = [plant.approved() for _ in range(8)]
     workers = [Worker(plant.store, MockReceiver(plant.store.db, plant.clock), f"w{n}") for n in range(6)]
 
     def drain(worker):
@@ -118,8 +117,8 @@ def test_job_without_a_valid_approval_is_never_delivered(plant):
 
 
 def test_every_execution_traces_back_to_an_approval(plant):
-    for asset, text, who in (("PUMP-101", None, "reviewer"), ("PUMP-102", "Pump coupling makes a grinding noise at start", "safety")):
-        incident = plant.incident(asset=asset, **({"summary": text} if text else {}))
+    for asset, who in (("PUMP-101", "reviewer"), ("PUMP-102", "safety")):
+        incident = plant.order(asset)
         assert plant.decide(incident, who=who).status_code == 200
     while plant.worker.tick():
         pass
@@ -132,10 +131,10 @@ def test_every_execution_traces_back_to_an_approval(plant):
 
 
 def test_receiver_refuses_an_operation_with_changed_content(plant):
-    receiver = plant.worker.receiver
-    receiver.deliver("op-1", "i-1", {"a": 1})
+    receiver, order = plant.worker.receiver, plant.order()["id"]
+    receiver.deliver("op-1", order, {"a": 1})
     with pytest.raises(Exception, match="different payload"):
-        receiver.deliver("op-1", "i-1", {"a": 2})
+        receiver.deliver("op-1", order, {"a": 2})
 
 
 def test_fault_simulation_is_off_by_default(make_plant):
