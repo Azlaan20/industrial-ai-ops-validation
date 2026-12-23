@@ -251,6 +251,18 @@ were executed exactly once, none without approval, and the audit chain stayed in
 
 ## Local language model: tested, not worth switching on
 
+**Repeated with version 2.0.0 on the 94 tickets of the fifth set, one run, same model and prompt.** File: `holdout_5_llm.json`.
+
+| Measure | Without | With the language model |
+|---|---|---|
+| Correctly grounded statements | 48/50 = 0.96 | 49/65 = 0.75, gate 0.90 missed |
+| Tickets with a statement | 25 | 32 |
+| Expected review route | 74/94 | 58/94 |
+| Safety cases escalated | 22/22 | 22/22 |
+
+The model added 15 statements and only one more of them is right. It chose the right category for 23 of the 37 reports it answered. The checks refused 43 of its statements,
+two answers broke the format. The computer was busy with other calculations, so the times of this run say nothing and are not listed. The first run on the third set:
+
 Qwen2.5-1.5B-Instruct (Q4_K_M, Apache-2.0) ran on llama.cpp b13568, CPU only, on the laptop above. The prompt was written before the first
 test set and never tuned. Same 69 tickets, engine 2.1.1, one run on 2026-12-22. File: `holdout_3_llm.json`.
 
