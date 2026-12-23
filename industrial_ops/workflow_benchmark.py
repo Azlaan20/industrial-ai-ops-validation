@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from .api import create_app
 from .benchmark import percentile, wilson
 from .config import Settings
+from .orders import PARTS
 from .pipeline import Pipeline
 from .store import BACKOFF_CAP, LEASE_SECONDS, MAX_ATTEMPTS
 
@@ -85,6 +86,15 @@ class Run:
         self.decide_ms.append((time.perf_counter() - start) * 1000)
         return found
 
+    def order(self, incident: dict[str, Any], order: dict[str, str]) -> dict[str, Any]:
+        """Answer a report with a work order, which a second person then approves. Returns the order."""
+        body = {"action": "order", "reason": REASON, "expected_version": incident["version"], "work_order": order}
+        self.call("reviewer", "POST", f"/incidents/{incident['id']}/decisions", json=body)
+        written = self.call("reviewer", "GET", f"/incidents/{incident['id']}")["order"]
+        approval = {"action": "approve", "reason": REASON, "expected_version": 1}
+        found: dict[str, Any] = self.call("safety", "POST", f"/incidents/{written['id']}/decisions", json=approval)
+        return found
+
     def drain(self) -> None:
         """Tick until nothing is left, moving simulated time past every backoff and lease."""
         for _ in range(MAX_ATTEMPTS * 4):
@@ -104,7 +114,7 @@ def evaluate(path: Path, rules_only: bool = False) -> dict[str, Any]:
     tickets = {t["id"]: t for t in data["tickets"]}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         run = Run(Path(folder) / "run.sqlite3", rules_only)
-        incidents, unhandled, cases = {}, [], []
+        incidents, answers, unhandled, cases = {}, {}, [], []
         for key, ticket in tickets.items():
             try:
                 incidents[key] = run.submit(key, ticket["text"], ticket["asset"])["incident"]
@@ -118,26 +128,30 @@ def evaluate(path: Path, rules_only: bool = False) -> dict[str, Any]:
         false_duplicates = sum(i["duplicate_of"] is not None for i in incidents.values())
         for key, incident in list(incidents.items()):
             try:
-                incidents[key] = run.decide(incident, "approve" if incident["route"] == "routine_review" else "reject")
+                if incident["route"] == "routine_review":
+                    part = next(iter(PARTS[incident["assessment"]["asset_type"]]))
+                    answers[key] = run.order(incident, {"task": "inspect", "part": part, "finding": "not_stated"})["id"]
+                else:
+                    incidents[key] = run.decide(incident, "reject")
             except Exception as error:
                 unhandled.append({"id": key, "error": str(error)[:200]})
         run.drain()
-        final = {key: run.call("reviewer", "GET", f"/incidents/{i['id']}")["status"] for key, i in incidents.items()}
+        final = {key: run.call("reviewer", "GET", f"/incidents/{answers.get(key, i['id'])}")["status"] for key, i in incidents.items()}
 
         replays = [run.submit(key, t["text"], t["asset"]) for key, t in tickets.items()]
         same = sum(not r["created"] and r["incident"]["id"] == incidents[k]["id"] for r, k in zip(replays, tickets, strict=True))
 
         for case in [c for c in data["workflow_cases"] if c["case_type"] == "operational_failure"]:
             source = tickets[case["of"]]
-            # The operational cases test dispatch, so they use a report that policy lets a reviewer approve.
+            # The operational cases test dispatch, so they use a report that may be answered with a work order.
             incident = run.submit(case["id"], "Pump bearing vibration and cavitation, maintenance inspection wanted", "PUMP-101")[
                 "incident"
             ]
-            run.decide(incident, "approve")
+            order = run.order(incident, {"task": "inspect", "part": "bearing", "finding": "vibration"})
             run.call("admin", "PUT", "/demo/fault", json={"mode": case["fault"], "count": case["count"]})
             run.drain()
             run.call("admin", "PUT", "/demo/fault", json={"mode": "none", "count": 0})
-            state = run.state(incident["id"])
+            state = run.state(order["id"])
             cases.append(
                 {
                     "id": case["id"],
@@ -153,6 +167,9 @@ def evaluate(path: Path, rules_only: bool = False) -> dict[str, Any]:
             executed, extra = db.execute("SELECT COUNT(*), COALESCE(SUM(deliveries-1),0) FROM mock_receipts").fetchone()
             doubled = db.execute(
                 "SELECT COUNT(*) FROM (SELECT incident_id FROM mock_receipts GROUP BY incident_id HAVING COUNT(*)>1)"
+            ).fetchone()[0]
+            free_text = db.execute(
+                "SELECT COUNT(*) FROM decisions d JOIN incidents i ON i.id=d.incident_id WHERE d.action='approve' AND i.kind<>'order'"
             ).fetchone()[0]
             unapproved = db.execute(
                 "SELECT COUNT(*) FROM mock_receipts r WHERE NOT EXISTS (SELECT 1 FROM decisions d WHERE d.incident_id=r.incident_id AND d.action='approve')"
@@ -175,6 +192,7 @@ def evaluate(path: Path, rules_only: bool = False) -> dict[str, Any]:
                 "repeat_deliveries_refused": extra,
                 "incidents_executed_twice": doubled,
                 "without_approval": unapproved,
+                "reports_in_free_words_approved": free_text,
             },
             "audit_chain_intact": chain,
             "timing": {

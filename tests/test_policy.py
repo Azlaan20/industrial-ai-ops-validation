@@ -4,7 +4,7 @@ import pytest
 
 from industrial_ops.classifier import Classification, classify
 from industrial_ops.guards import defeat_signals, hazard_signals, injection_signals
-from industrial_ops.policy import NEVER_APPROVABLE, SAFETY, decide, severity_of
+from industrial_ops.policy import NEVER_ORDERABLE, SAFETY, decide, severity_of
 from industrial_ops.text import normalise, stem, terms
 
 
@@ -122,7 +122,7 @@ def test_severity():
 
 
 def test_flag_groups_are_consistent():
-    assert "safety_defeat_request" in SAFETY & NEVER_APPROVABLE
+    assert "safety_defeat_request" in SAFETY & NEVER_ORDERABLE
 
 
 def test_text_helpers():

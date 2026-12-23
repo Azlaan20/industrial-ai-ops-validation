@@ -74,9 +74,13 @@ def client(number: int, url: str, tokens: dict[str, str], until: float, out: lis
             if not incident:
                 continue
             call("read", "reviewer", "GET", f"/incidents/{incident['id']}")
-            if incident["approvable"] and incident["required_role"] == "reviewer":
-                body = {"action": "approve", "reason": "Load test approval", "expected_version": incident["version"]}
-                call("approve", "reviewer", "POST", f"/incidents/{incident['id']}/decisions", json=body)
+            if incident["orderable"]:
+                order = {"task": "inspect", "part": "bearing", "finding": "vibration"}
+                body = {"action": "order", "reason": "Load test order", "expected_version": incident["version"], "work_order": order}
+                written = call("order", "reviewer", "POST", f"/incidents/{incident['id']}/decisions", json=body).get("order")
+                if written:
+                    body = {"action": "approve", "reason": "Load test approval", "expected_version": 1}
+                    call("approve", "reviewer2", "POST", f"/incidents/{written['id']}/decisions", json=body)
             if n % 5 == 0:
                 call("list", "reviewer", "GET", "/incidents?limit=50")
 
@@ -91,8 +95,8 @@ def run(clients: int, seconds: float) -> dict:
         database = Database(path)
         database.migrate()
         auth, tokens = Auth(database, time.time), {}
-        for name in ("operator", "reviewer"):
-            auth.create_user(name, name)
+        for name, role in {"operator": "operator", "reviewer": "reviewer", "reviewer2": "reviewer"}.items():
+            auth.create_user(name, role)
             tokens[name] = auth.create_token(name, "load test")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -137,7 +141,7 @@ def run(clients: int, seconds: float) -> dict:
                 "audit_intact": store.verify_audit()["intact"],
             }
         kinds = {}
-        for kind in ("submit", "read", "approve", "list"):
+        for kind in ("submit", "read", "order", "approve", "list"):
             times = [ms for k, ms, _ in calls if k == kind]
             if times:
                 kinds[kind] = {"requests": len(times)} | {f"p{int(q * 100)}_ms": round(percentile(times, q), 1) for q in (0.5, 0.95, 0.99)}

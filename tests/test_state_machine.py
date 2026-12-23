@@ -4,7 +4,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import DANGER, DEFEAT, REASON, UNKNOWN
+from conftest import DANGER, DEFEAT, ORDER, REASON, UNKNOWN
 
 
 def test_routine_incident_still_needs_a_person(plant):
@@ -80,7 +80,7 @@ def test_some_incidents_can_never_be_approved(plant, summary, asset, flag):
 
 
 def test_nobody_decides_on_their_own_report(plant):
-    incident = plant.incident()
+    incident = plant.order()
     with plant.store.db.write() as db:
         db.execute("UPDATE incidents SET submitted_by=(SELECT id FROM users WHERE username='reviewer') WHERE id=?", (incident["id"],))
     assert plant.decide(incident).status_code == 403
@@ -88,12 +88,13 @@ def test_nobody_decides_on_their_own_report(plant):
     assert plant.decide(incident, who="reviewer2").status_code == 200
 
 
-def test_correction_reassesses_and_needs_a_second_decision(plant):
+def test_correction_reassesses_and_allows_a_work_order(plant):
     incident = plant.incident("Bearing vibration is much higher than last week", "ROBOT-77")
     fixed = plant.decide(incident, "correct", asset="pump-101").json()
     assert (fixed["asset"], fixed["status"], fixed["version"]) == ("PUMP-101", "pending_review", 2)
-    assert fixed["approvable"] is True and "unsupported_asset" not in fixed["flags"]
-    assert plant.decide(fixed).json()["status"] == "approved_for_mock_dispatch"
+    assert fixed["orderable"] is True and fixed["approvable"] is False and "unsupported_asset" not in fixed["flags"]
+    assert plant.decide(fixed).status_code == 409
+    assert plant.decide(fixed, "order", work_order=ORDER).json()["order"]["status"] == "pending_review"
 
 
 def test_correction_cannot_remove_a_safety_requirement(plant):
@@ -134,7 +135,7 @@ def test_audit_tells_the_whole_story_and_verifies(plant):
     incident = plant.approved()
     plant.worker.tick()
     events = [e["event"] for e in plant.call("reviewer", "GET", f"/incidents/{incident['id']}/audit").json()]
-    assert events == ["incident.created", "review.approved", "job.claimed", "job.mock_delivered"]
+    assert events == ["order.created", "review.approved", "job.claimed", "job.mock_delivered"]
     check = plant.call("reviewer", "GET", "/audit/verification").json()
     assert check["intact"] and check["entries"] == 4
 

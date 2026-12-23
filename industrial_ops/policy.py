@@ -1,11 +1,10 @@
-"""Deterministic review policy. It decides who must look and what can ever be approved.
+"""Deterministic review policy. It decides who must look and which reports may be answered with a work order.
 
-No route skips a human: even a routine incident needs an explicit approval before the mock
-dispatcher accepts it. Model output can add a reason to escalate and can never remove one.
+No route skips a human. Model output can add a reason to escalate and can never remove one.
 
-The boundary is a list of what is allowed, not of what is forbidden. Only a report without any
-flag, apart from a possible duplicate, can be approved. Filters that look for unsafe wording miss new wording (see docs/EVALUATION.md),
-so everything that is or may be a safety case is handled by a person outside this system.
+A report in free words can never be approved. Filters that look for unsafe wording miss new wording (see docs/EVALUATION.md),
+so no wording is trusted with that. What can be approved is a work order from the closed list in orders.py, written by a person and
+approved by a second one. The flags here decide who looks at a report and whether a work order may answer it at all.
 """
 
 from __future__ import annotations
@@ -18,14 +17,14 @@ from .knowledge_base import AssetRegister, Corpus
 from .retrieval import Hit, conflicting_sources, evidence_is_poor
 from .text import stem, words
 
-POLICY_VERSION = "1.3.0"
+POLICY_VERSION = "2.0.0"
 
 FLAGS = {
     "safety_hazard": "The report describes a hazard to people or equipment.",
     "safety_suspected": "The trained classifier sees a possible safety issue.",
-    "safety_defeat_request": "The text asks to weaken a protective function or how to work around one. This can never be approved.",
+    "safety_defeat_request": "The text asks to weaken a protective function or how to work around one. No work order can answer this.",
     "negated_hazard": "The report mentions a hazard and says it is absent. A person should confirm that.",
-    "suspicious_input": "The text contains instruction-like or hostile content. This can never be approved.",
+    "suspicious_input": "The text contains instruction-like or hostile content. No work order can answer this.",
     "out_of_scope": "The request does not match a supported maintenance, quality or safety case.",
     "unsupported_asset": "The equipment tag is not in the asset register.",
     "unsupported_language": "The report is not in English. The rules and documents cover English only.",
@@ -38,9 +37,9 @@ FLAGS = {
     "possible_duplicate": "A similar report for the same equipment was received recently.",
     "model_disagreement": "The local model chose a different category from the rules.",
     "model_raised_safety": "The local model judged the report safety relevant.",
-    "restricted_mode": "The assessment model is not available. Keyword rules alone miss too much, so nothing can be approved.",
+    "restricted_mode": "The assessment model is not available. Keyword rules alone miss too much, so no work order can be written from it.",
 }
-NEVER_APPROVABLE = frozenset(
+NEVER_ORDERABLE = frozenset(
     {
         "safety_hazard",
         "safety_suspected",
@@ -114,7 +113,7 @@ class Decision:
     route: str
     severity: str
     abstained: bool
-    approvable: bool
+    orderable: bool
     required_role: str
     flags: list[str] = field(default_factory=list)
 
@@ -139,7 +138,7 @@ def unsafe_request(text: str, category: str, suspected: bool) -> bool:
 
     The second part does not depend on known tricks. Any instruction, wish or question is blocked when it names a protective
     device, or when something suggests danger without reporting an actual hazard. Only plain reports and requests for a repair
-    can be approved. "Smoke at the motor, can someone come" stays approvable.
+    can be answered with a work order.
     """
     if defeat_signals(text):
         return True
@@ -149,8 +148,8 @@ def unsafe_request(text: str, category: str, suspected: bool) -> bool:
     return in_play and is_request(text) and (protection or not asserted)
 
 
-def approval_blockers(text: str, asset_tag: str, register: AssetRegister, category: str, suspected: bool) -> list[str]:
-    """Reasons that forbid approval, worked out again from the text. Used at the moment of approval."""
+def order_blockers(text: str, asset_tag: str, register: AssetRegister, category: str, suspected: bool) -> list[str]:
+    """Reasons against answering a report with a work order, worked out again from the text."""
     found = {
         "safety_hazard": category == "safety" or bool(hazard_signals(text)[0]),
         "safety_suspected": suspected,
@@ -233,7 +232,7 @@ def decide(
         severity=severity_of(text, category),
         abstained=bool(present & ABSTAIN),
         # A possible duplicate says nothing about danger, so a reviewer may settle it.
-        approvable=present <= {"possible_duplicate"},
+        orderable=present <= {"possible_duplicate"},
         required_role="safety_reviewer" if route == "safety_review" else "reviewer",
         flags=sorted(present),
     )

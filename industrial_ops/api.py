@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import FileResponse, JSONResponse
 
-from . import __version__
+from . import __version__, orders
 from .auth import PERMISSIONS, Auth, Principal
 from .config import Settings
 from .database import Database
@@ -70,12 +70,26 @@ class IncidentInput(Strict):
         return value.upper()
 
 
+class WorkOrder(Strict):
+    """Chosen from the closed list, see GET /reference. There is no field for free text."""
+
+    task: str = Field(max_length=40, pattern=r"^[a-z_]+$")
+    part: str = Field(max_length=40, pattern=r"^[a-z_]+$")
+    finding: str = Field(max_length=40, pattern=r"^[a-z_]+$")
+
+
+class OrderInput(WorkOrder):
+    asset: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9._ -]+$")
+
+
 class DecisionInput(Strict):
-    action: Literal["approve", "reject", "correct"]
+    action: Literal["approve", "reject", "correct", "order"]
     reason: str = Field(min_length=12, max_length=400)
     expected_version: int = Field(ge=1)
     category: Category | None = None
     asset: str | None = Field(default=None, min_length=2, max_length=64, pattern=r"^[A-Za-z0-9._ -]+$")
+
+    work_order: WorkOrder | None = None
 
     _reason = field_validator("reason")(_printable)
 
@@ -195,7 +209,8 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             "corpus_version": engine.corpus.version,
             "passages": len(engine.corpus.chunks),
             "background_worker": settings.worker_interval > 0,
-            "approvals": "blocked, assessment model missing" if engine.restricted else "allowed",
+            "approvals": "work orders only",
+            "orders_from_reports": "blocked, assessment model missing" if engine.restricted else "allowed",
         }
         return JSONResponse(body, status_code=200 if not pending else 503)
 
@@ -251,6 +266,20 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
         response.status_code = 201 if created else 200
         return {"incident": incident, "created": created}
 
+    @app.post("/api/v1/orders", status_code=201, tags=["incidents"])
+    def submit_order(
+        body: OrderInput,
+        response: Response,
+        who: Annotated[Principal, allow("incident:submit")],
+        idempotency_key: Annotated[str, Header(min_length=12, max_length=128, pattern=r"^[\w.:-]+$")],
+    ) -> dict[str, Any]:
+        """A work order from the closed list, without a report. Another person has to approve it."""
+        order = body.model_dump(exclude={"asset"})
+        channel = "workflow" if who.role == "service" else "dashboard" if who.via == "session" else "api"
+        found, created = store.create_order(who, key=idempotency_key, order=order, asset=body.asset.upper(), channel=channel)
+        response.status_code = 201 if created else 200
+        return {"incident": found, "created": created}
+
     @app.get("/api/v1/incidents", tags=["incidents"])
     def incidents(
         who: Annotated[Principal, allow("incident:read")],
@@ -280,6 +309,8 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
         changes = {k: v for k, v in {"category": body.category, "asset": body.asset.upper() if body.asset else None}.items() if v}
         if (body.action == "correct") != bool(changes):
             raise DomainError("A correction needs a new category or equipment tag. Other decisions must not include one.")
+        if (body.action == "order") != (body.work_order is not None):
+            raise DomainError("This decision needs a work order, and only this one.")
         return store.decide(
             who,
             incident_id,
@@ -287,6 +318,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
             reason=body.reason,
             expected_version=body.expected_version,
             changes=changes,
+            work_order=body.work_order.model_dump() if body.work_order else None,
         )
 
     @app.post("/api/v1/incidents/{incident_id}/trace", status_code=204, tags=["workflow"])
@@ -348,6 +380,7 @@ def create_app(settings: Settings | None = None, *, pipeline: Pipeline | None = 
         return {
             "assets": engine.register.assets,
             "flags": FLAGS,
+            "orders": orders.catalogue(engine.register),
             "mode": engine.mode,
             "restricted": engine.restricted,
             "engine_version": ENGINE_VERSION,

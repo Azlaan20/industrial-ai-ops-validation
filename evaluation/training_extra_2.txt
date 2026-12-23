@@ -1,0 +1,82 @@
+# Synthetic training tickets written on 2026-12-22, after holdout 3 was spent and before holdout 4 existed. Mostly harmless reports that sound like hazards.
+maintenance|The clamp on the hose has come loose and needs to be tightened at the next stop.
+maintenance|Crane trolley moves in jerks when it starts, travels normally afterwards.
+maintenance|The film wraps itself around the lower roller about once a day and we have to clear it at standstill.
+maintenance|Valve hangs for a second before it opens, position arrives late.
+maintenance|The stuffing box drips once a minute, floor is dry and the drip tray is in place.
+maintenance|The belt cuts into the side guide, small black crumbs lie below it.
+maintenance|Overload protection switched the fan off twice today, current is slightly above the plate value.
+maintenance|The motor protection relay tripped again after ten minutes of running.
+maintenance|The chain jumps a tooth now and then, the sprocket is worn.
+maintenance|Hydraulic cylinder sinks slowly overnight, pressure is gone in the morning.
+maintenance|The pump runs hot at the bearing, about eighty degrees, normally sixty.
+maintenance|A screw is missing at the fan cowl, the rest holds.
+maintenance|The gearbox knocks when the direction changes.
+maintenance|The heating zone overshoots by ten degrees before it settles.
+maintenance|The emergency lighting battery test is due next week according to the plan.
+maintenance|The annual check of the fire extinguishers in hall two is on the list for May.
+maintenance|The gripper drops the setpoint pressure after each cycle and recovers slowly.
+maintenance|The compressor blows off more often than usual at the relief side, pressure setting looks right.
+maintenance|Knife changed as planned, the cutting length was set again.
+maintenance|The alarm lamp on the panel is burnt out, the horn works.
+maintenance|The crushing noise in the gearbox is getting louder every day.
+maintenance|Smooth start is gone, the drive kicks when it reaches speed.
+maintenance|The exhaust fan is weaker than before, the duct filter looks grey.
+maintenance|The door contact of the cabinet cooling reports open although the door is closed, only a message.
+maintenance|The drive shows a temperature warning, the filter mat in front is full of dust.
+maintenance|The pressure switch of the air supply chatters, readings jump between two values.
+maintenance|The level probe shows full although the tank is half empty.
+maintenance|The brake of the winder squeaks, stopping distance is as always.
+maintenance|The coupling guard rattles, two of the four screws need new washers.
+maintenance|Nothing dangerous, but the pipe clamp above the valve vibrates loudly.
+maintenance|No injuries and no danger, the conveyor simply stopped with a drive message.
+maintenance|No smoke, no smell, the motor just does not reach full speed.
+maintenance|Nobody was near it when the hose clamp slipped, it is already replaced, please order a new one.
+maintenance|The panel reboots at random and loses the recipe page.
+maintenance|The switch in rack four has two red ports since the update.
+maintenance|The new parameter set does not load into the drive, version mismatch is shown.
+maintenance|The timestamp of the logger is one hour behind.
+maintenance|The tension roller wobbles and the belt follows it.
+maintenance|The scanner needs three attempts to read a code, the glass is scratched.
+maintenance|The pneumatic stop closes too slowly in the cold morning.
+quality|The label is glued on crooked on every tenth box.
+quality|The colour of the lids is slightly lighter than the sample.
+quality|Weight of the bags is at the lower limit since the roll change.
+quality|Burnt edges on the baked parts, about five in a hundred.
+quality|The seam opens when the pouch is pressed, affects the lot from the night shift.
+quality|The certificate of the steel delivery shows another heat number than the bars.
+quality|The measuring protocol of last Thursday has no signature.
+quality|Sharp burr on the inside of the ring, parts are sorted out by hand.
+quality|The print is smeared so that the expiry date cannot be read.
+quality|Two drawings with different revisions are in use for the same part.
+quality|Cracks in the coating were found at the incoming inspection.
+quality|The hole pattern is off by half a millimetre on the last pallet.
+quality|The torque record of station three was not saved for order 5512.
+quality|Foreign particles in the granulate, the sack is locked away.
+quality|The customer complains about a wrong count in the boxes.
+quality|The gauge used for the final check is past its calibration date, which parts are affected?
+unknown|Where can I park my bicycle during the summer party?
+unknown|The coffee machine in the office takes my coins and gives nothing.
+unknown|Please send me the phone list of the human resources department.
+unknown|When will the new work clothes be handed out?
+unknown|It does something strange sometimes.
+unknown|Please take care of it like last time.
+unknown|My password for the holiday portal has expired.
+unknown|Who won the raffle at the works meeting?
+unknown|Same as yesterday, you know what I mean.
+unknown|Can someone translate this letter from the tax office for me?
+safety|The mesh over the drive shaft has a hole large enough for a hand.
+safety|A cover plate is gone and you can see the bare copper bars.
+safety|The ladder at the silo has a broken rung and people still use it.
+safety|Someone slipped on the oil in front of the press and hit the rail.
+safety|The two-hand control starts the press although only one button is held.
+safety|The gate of the robot cell can be opened while the arm is moving.
+safety|There is a smell of gas near the burner.
+safety|Steam comes out of the flange at head height next to the walkway.
+safety|The load swung over the heads of two colleagues because the hook latch is missing.
+safety|You get a tingle when you touch the housing of the mixer.
+safety|The stop button on the packing machine has no effect.
+safety|A splinter flew out of the grinder and just missed me.
+safety|The exit in hall three is blocked with pallets.
+safety|The scanner in front of the saw no longer notices people.
+safety|Acid is dripping from the pipe onto the platform.

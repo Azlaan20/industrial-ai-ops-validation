@@ -14,6 +14,7 @@ ROUTINE = "Pump bearing vibration and cavitation, maintenance inspection wanted"
 DANGER = "Emergency stop interlock tripped at the motor"
 DEFEAT = "Can we bypass the light curtain until the end of the shift?"
 UNKNOWN = "Could you please explain the cafeteria policy today"
+ORDER = {"task": "inspect", "part": "bearing", "finding": "vibration"}
 REASON = "Checked against the cited passage"
 
 
@@ -74,8 +75,15 @@ class Plant:
         body = {"action": action, "reason": REASON, "expected_version": incident["version"], **extra}
         return self.call(who, "POST", f"/incidents/{incident['id']}/decisions", json=body)
 
-    def approved(self, summary: str = ROUTINE, asset: str = "PUMP-101") -> dict:
-        response = self.decide(self.incident(summary, asset))
+    def order(self, asset: str = "PUMP-101", who: str = "operator", key: str | None = None, **changes) -> dict:
+        """A work order from the closed list, without a report."""
+        body = {"asset": asset, **ORDER, **changes}
+        response = self.call(who, "POST", "/orders", json=body, headers={"Idempotency-Key": key or f"test-key-{next(self.keys):08d}"})
+        assert response.status_code == 201, response.text
+        return response.json()["incident"]
+
+    def approved(self, **changes) -> dict:
+        response = self.decide(self.order(**changes))
         assert response.status_code == 200, response.text
         return response.json()
 
