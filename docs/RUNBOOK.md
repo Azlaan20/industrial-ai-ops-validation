@@ -5,7 +5,7 @@ Every command starts with `uv run python -m industrial_ops.cli`.
 | Situation | What to do |
 |---|---|
 | Is it healthy? | Open `/health/ready`. It names the mode, versions and whether the worker runs |
-| The dashboard says "Assessment model missing, approvals are off" | The model files are missing or damaged, and `/health/ready` says "blocked". Run `fetch-model`, restart. Approved jobs wait and continue by themselves |
+| The dashboard says "Assessment model missing, reports are not turned into orders" | The model files are missing or damaged, and `/health/ready` says "blocked". Run `fetch-model`, restart. Approved jobs wait and continue by themselves |
 | Start fails: "content does not match the recorded SHA-256" | A knowledge file was changed. Restore it from Git |
 | A job is in dead letter | Sign in as admin, **Jobs**, fix the cause, **Redrive** with a reason. The approval is checked again before the job runs |
 | A job is "Approval withdrawn" | The reason is shown with the job. The incident is back in review and needs a new decision. Expected after every update of the rules |

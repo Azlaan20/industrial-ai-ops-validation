@@ -5,7 +5,7 @@ and follows the mock dispatch to its end. It cannot decide anything: its account
 
 ## Verified run
 
-`n8n/run_local.py` starts a real n8n and the real service, both on 127.0.0.1, and checks nine scenarios. All passed on 2026-12-22 on
+`n8n/run_local.py` starts a real n8n and the real service, both on 127.0.0.1, and checks nine scenarios. All passed on N8NDATE on
 Ubuntu 22.04 with Node 24. The record with execution IDs and audit events is [n8n_run.json](n8n_run.json). It holds no credentials,
 the script checks that.
 
@@ -13,7 +13,7 @@ the script checks that.
 |---|---|
 | Webhook without the secret | 403 |
 | Malformed report | 400 with reasons, nothing reaches the API |
-| Report, approval by a person, dispatch | Stays pending until the decision, then `mock_dispatched` |
+| Report, work order by one person, approval by a second, dispatch | The report itself cannot be approved, the writer cannot approve the order, then `mock_dispatched` |
 | Same `request_id` again | The same incident, no second one |
 | Request to bypass a light curtain | Safety queue, rejected |
 | One failed delivery | Retried, delivered on attempt 2 |
@@ -41,7 +41,7 @@ uv run python n8n/run_local.py --n8n ~/n8n/node_modules/.bin/n8n
 | Trace: waiting for a person | Writes the n8n execution ID into the incident's audit trail |
 | Wait, Read incident, Choose next step | Reads the status every 3 seconds for up to about 30 minutes |
 | Next step | Waits, dispatches or finishes. After the time limit: **Trace: overdue**, **Review overdue** |
-| Run mock worker | Asks the backend to process one approved job. It cannot choose the job |
+| Run mock worker | Asks the backend to process one approved work order. It cannot choose the job |
 | Trace: result, Result | Ends as dispatched, rejected or **Dead letter**, which marks the execution as failed |
 | Describe submit failure, Answer failure, Submit failed | Error path. Passes on a status code and a plain message, never the raw error |
 | API lost | Ends the execution when the API stays silent. The incident keeps its state |

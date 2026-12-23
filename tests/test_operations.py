@@ -3,6 +3,7 @@
 import contextlib
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import ROUTINE
@@ -132,3 +133,30 @@ def test_a_database_of_another_program_is_refused_and_left_alone(tmp_path):
         Database(path).migrate()
     with contextlib.closing(sqlite3.connect(path)) as db:
         assert [r[0] for r in db.execute("SELECT name FROM sqlite_master")] == ["tickets"]
+
+
+def test_a_busy_database_is_reported_as_such(plant, monkeypatch):
+    def locked(*_, **__):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(plant.store, "search", locked)
+    r = plant.call("reviewer", "GET", "/incidents")
+    assert r.status_code == 503 and r.headers["Retry-After"] == "2" and r.json()["error"]["code"] == "busy"
+
+
+def test_writers_wait_in_line(plant):
+    """Many writers at once, longer than any of them would like: nobody fails and nothing is lost."""
+    db = plant.store.db
+    with db.write() as c:
+        c.execute("CREATE TABLE counter(n INTEGER)")
+        c.execute("INSERT INTO counter VALUES(0)")
+
+    def add(_):
+        with db.write() as c:
+            n = c.execute("SELECT n FROM counter").fetchone()[0]
+            c.execute("UPDATE counter SET n=?", (n + 1,))
+
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(add, range(200)))
+    with db.read() as c:
+        assert c.execute("SELECT n FROM counter").fetchone()[0] == 200

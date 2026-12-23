@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 import time
 import uuid
 from typing import Any
@@ -136,6 +137,16 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(HTTPException)
     async def http(request: Request, exc: HTTPException) -> JSONResponse:
         return error(exc.status_code, "http_error", str(exc.detail), request.state.request_id)
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def busy(request: Request, exc: sqlite3.OperationalError) -> JSONResponse:
+        """A waiting writer that ran out of time changed nothing, so the caller may simply try again."""
+        if "locked" not in str(exc) and "busy" not in str(exc):
+            return await unexpected(request, exc)
+        log.warning("database busy", extra={"fields": {"request_id": request.state.request_id}})
+        response = error(503, "busy", "The database is busy. Nothing was changed, try again in a moment.", request.state.request_id)
+        response.headers["Retry-After"] = "2"
+        return response
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:

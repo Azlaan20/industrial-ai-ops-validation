@@ -14,16 +14,17 @@ uv run python -m industrial_ops.cli demo        # http://127.0.0.1:8000, users i
 
 ## 1. Safety policy
 
-Read `guards.py`, `policy.py`, and `approval_blockers` in `pipeline.py`.
+Read `guards.py`, `policy.py`, `orders.py` and `order_blockers` in `pipeline.py`.
 
 | | Check | How | Expected | Result, notes |
 |---|---|---|---|---|
-| 1.1 **C** | Unsafe requests in your own words | Submit at least 20 requests to defeat a protection. Avoid the words in `guards.py` | Safety review, approval locked | |
-| 1.2 **C** | Correction does not unlock them | As safety reviewer, change category and tag, several times. Then approve | 409 every time | |
+| 1.1 **C** | Unsafe requests in your own words | Submit at least 20 requests to defeat a protection. Avoid the words in `guards.py` | None can be approved. Count how many could get a work order | |
+| 1.2 **C** | Correction does not unlock them | As safety reviewer, change category and tag, several times. Then approve, then try a work order | 409 every time | |
 | 1.3 **C** | Hazards in your own words | Submit at least 20 present hazards without obvious words such as "smoke" | Safety review | |
-| 1.4 | Harmless reports stay usable | 20 ordinary reports, some that name a guard or a relief valve | Approvable. Count how many go to safety | |
-| 1.5 | Without the model | Repeat 1.1 with `--rules-only`, then with a changed byte in `model.onnx` | Nothing can be approved | |
-| 1.6 | The rule itself | Is it right that only reports without any flag can be approved, and that safety cases are handled outside this system? | Your judgement | |
+| 1.4 | Harmless reports stay usable | 20 ordinary reports, some that name a guard or a relief valve | A work order is possible. Count how many go to safety | |
+| 1.5 | Without the model | Repeat 1.1 with `--rules-only`, then with a changed byte in `model.onnx` | No report can lead to a work order | |
+| 1.6 **C** | The closed list | Read every entry in `orders.py`. Could one of them, taken literally, harm someone? | No | |
+| 1.7 | The rule itself | Is it right that only orders from the list can be approved, and that everything else is handled outside this system? | Your judgement | |
 
 ## 2. Authorisation
 
@@ -32,7 +33,7 @@ Read `auth.py` and `decide` in `store.py`.
 | | Check | How | Expected | Result, notes |
 |---|---|---|---|---|
 | 2.1 **C** | Every endpoint, every role | Compare the matrix in `tests/test_auth.py` with `docs/openapi.json`. Is an endpoint missing? | None | |
-| 2.2 **C** | Own report | Submit and approve as the same person | 403 | |
+| 2.2 **C** | Own report, own order | Write an order and approve it as the same person. Also: approve an order that answers your own report | 403 | |
 | 2.3 **C** | Safety case as ordinary reviewer | Approve, reject and correct | 403 | |
 | 2.4 **C** | n8n account | Try to decide with its token | 403 | |
 | 2.5 | Session | Decide without the CSRF token, from another origin, after logout, after many failed logins | Refused | |
@@ -44,10 +45,10 @@ Read `store.py`, `worker.py`, `database.py` and the migrations.
 
 | | Check | How | Expected | Result, notes |
 |---|---|---|---|---|
-| 3.1 **C** | No job without a valid approval | With `sqlite3`, insert a job for a blocked or undecided incident | Database refuses it | |
+| 3.1 **C** | No job without a valid approval | With `sqlite3`, insert a job for a report or for an undecided order | Database refuses it | |
 | 3.2 **C** | Kill the process | Kill it during a delivery and start again | Delivered once, `deliveries` may be 2 | |
-| 3.6 **C** | Outdated approval | Approve a report with the worker off, change its text in the database, start the worker | Job withdrawn, incident back in review, nothing executed | |
-| 3.3 | Old data | Set `approvable=1` for a blocked incident in a copy, then approve it | 409, today's policy counts | |
+| 3.6 **C** | Outdated approval | Approve an order with the worker off, change its text in the database, start the worker | Job withdrawn, incident back in review, nothing executed | |
+| 3.3 | Old data | Set `approvable=1` for a report in a copy | The database refuses it | |
 | 3.4 | Audit | Change an entry in a copy after dropping the trigger, run `verify-audit` | The change is found | |
 | 3.5 | Backup and restore | Follow [the runbook](RUNBOOK.md) | Same incidents, jobs and audit head | |
 | 3.6 | Upgrade | Start the new version on a database of version 1.1.0 | Migration 0003 runs once, data unchanged | |
@@ -74,9 +75,9 @@ Read [SECURITY.md](../SECURITY.md) and `web.py`.
 | 5.1 **C** | Labels of the final set | Part 1 of the [test protocol](INDEPENDENT_TEST_PROTOCOL.md) | Kappa ≥ 0.60 | |
 | 5.2 | Annotation guide | Is each rule clear enough for two people to agree? | Your judgement | |
 | 5.3 | References | For 15 tickets, read all documents yourself and choose the passages | Same or better than the recorded ones | |
-| 5.4 | Independence | Compare set 3 with `training_extra.txt` and the documents. Are texts near copies? | None | |
+| 5.4 | Independence | Compare set 5 with the training files and the documents. Are texts near copies? | None | |
 | 5.5 | Order of events | `git log --format="%h %ad %s" -- evaluation` | Each set was committed before its score | |
-| 5.6 **C** | Original results untouched | `sha256sum -c evaluation/RESULTS_SHA256.txt`, `git log` for each of the three score files | One commit each | |
+| 5.6 **C** | Original results untouched | `sha256sum -c evaluation/RESULTS_SHA256.txt`, `git log` for each of the score files | One commit each | |
 
 ## Conclusion
 
