@@ -15,15 +15,11 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 > **Scope.** A local demonstration on synthetic data. It connects to no plant, sends no messages and must not be used for
 > safety decisions. One of its own accuracy gates is still missed, see below.
 
-## At a glance
+## How good it is
 
-| | |
-|---|---|
-| **Goal** | Sort industrial incident reports, quote the matching manual passage and let a person decide |
-| **My role** | Solo project, developed with AI-assisted programming tools |
-| **Result** | Macro-F1 0.878 on 103 new synthetic tickets (keyword baseline 0.383) and all 24 safety cases escalated. The right manual passage was among the first five in 93 % of the cases, target 90 % |
-| **What I learned** | Building a web service with FastAPI and connecting it to an n8n workflow |
-| **Technology stack** | Python, FastAPI, SQLite, ONNX Runtime, n8n, Docker |
+On 103 new synthetic tickets the sorting reaches a macro-F1 of 0.878 (keyword baseline 0.383), and all 24 safety cases were escalated. The right manual passage was among the first five in 93 % of the cases, target 90 %.
+
+Solo project, developed with AI-assisted programming tools: Python, SQLite, ONNX Runtime, n8n and Docker. I learned how to build a web service with FastAPI and connect it to an n8n workflow.
 
 ## Try it online
 
