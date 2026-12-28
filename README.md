@@ -19,7 +19,7 @@ dispatcher with retries, dead letters and a tamper-evident audit trail.
 
 On 103 new synthetic tickets the sorting reaches a macro-F1 of 0.878 (keyword baseline 0.383), and all 24 safety cases were escalated. The right manual passage was among the first five in 93 % of the cases, target 90 %.
 
-Solo project, developed with AI-assisted programming tools: Python, SQLite, ONNX Runtime, n8n and Docker. I learned how to build a web service with FastAPI and connect it to an n8n workflow.
+Built with Python, SQLite, ONNX Runtime, n8n and Docker. I learned how to build a web service with FastAPI and connect it to an n8n workflow.
 
 ## Try it online
 
