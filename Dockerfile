@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS build
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS build
 WORKDIR /src
 RUN pip install --no-cache-dir uv==0.14.0
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
@@ -12,7 +12,7 @@ ARG WITH_MODEL=1
 ENV INDUSTRIAL_OPS_EMBEDDING_DIR=/opt/model
 RUN mkdir -p /opt/model && if [ "$WITH_MODEL" = 1 ]; then /opt/venv/bin/python -m industrial_ops.cli fetch-model; fi
 
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 RUN useradd --uid 1000 --create-home app && install -d -o app -g app /data
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /opt/model /opt/model
